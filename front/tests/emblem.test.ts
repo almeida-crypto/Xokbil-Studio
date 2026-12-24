@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { EMBLEM_CELLS, EMBLEM_RADIUS, scrollSectionProgress, shouldPlayIntro, showcaseStep } from '../src/domain/emblem.ts'
+import {
+  EMBLEM_CELLS, EMBLEM_PATHS, EMBLEM_RADIUS, scrollSectionProgress, shouldPlayIntro, showcasePose, showcaseStep,
+  STITCH_TOTAL_MS, stitchPose,
+} from '../src/domain/emblem.ts'
 
 test('el emblema no repite puntadas y queda dentro de la cuadrícula', () => {
   const keys = new Set(EMBLEM_CELLS.map(({ x, y }) => `${x},${y}`))
@@ -59,4 +62,26 @@ test('el emblema pasa por centro, pétalos y rombo', () => {
   assert.equal(showcaseStep(0.7), 2)
   assert.equal(showcaseStep(1), 2)
   assert.equal(showcaseStep(Number.NaN), 0)
+})
+
+test('los trazos del emblema incluyen todas las puntadas', () => {
+  const stitches = Object.values(EMBLEM_PATHS).join('').split('M').length - 1
+  assert.equal(stitches, EMBLEM_CELLS.length)
+})
+
+test('el bordado empieza vacío y termina con todas las puntadas asentadas', () => {
+  for (const cell of EMBLEM_CELLS) {
+    assert.equal(stitchPose(cell, 0).opacity, 0)
+    const end = stitchPose(cell, STITCH_TOTAL_MS)
+    assert.equal(end.opacity, 1)
+    assert.ok(Math.abs(end.scale - 1) < 1e-9)
+    assert.equal(end.turn, 0)
+  }
+})
+
+test('el bordado por scroll va de vacío a completo', () => {
+  for (const cell of EMBLEM_CELLS) {
+    assert.equal(showcasePose(cell, 0).opacity, 0)
+    assert.deepEqual(showcasePose(cell, 1), { opacity: 1, scale: 1, turn: 0 })
+  }
 })

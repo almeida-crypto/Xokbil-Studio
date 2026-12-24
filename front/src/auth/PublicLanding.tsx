@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { startTransition, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { INTRO_SESSION_KEY, shouldPlayIntro } from '../domain/emblem'
 import { formatAnimatedCount, PRODUCT_METRICS } from '../domain/presentation'
 import { ThemeToggle } from '../ui/ThemeToggle'
 import { Greca, Icon, StitchLine, type IconName } from '../ui/visuals'
-import { XokbilEmblem, XokbilLockup } from '../ui/XokbilEmblem'
+import { StitchedEmblem, XokbilLockup } from '../ui/XokbilEmblem'
 import { AppTourMockups } from './AppTourMockups'
 import { EmblemShowcase } from './EmblemShowcase'
 import { LandingIntro } from './LandingIntro'
@@ -147,12 +147,14 @@ function useRevealOnce<T extends HTMLElement>() {
 }
 
 function AnimatedCounter({ value, active }: { value: number; active: boolean }) {
-  const [display, setDisplay] = useState(() => (isReducedMotion() ? formatAnimatedCount(value, 1) : '0'))
+  const ref = useRef<HTMLSpanElement>(null)
+  const [initial] = useState(() => (isReducedMotion() ? formatAnimatedCount(value, 1) : '0'))
 
   useEffect(() => {
-    if (!active) return
+    const node = ref.current
+    if (!active || !node) return
     if (isReducedMotion()) {
-      setDisplay(formatAnimatedCount(value, 1))
+      node.textContent = formatAnimatedCount(value, 1)
       return
     }
     let frame = 0
@@ -160,14 +162,14 @@ function AnimatedCounter({ value, active }: { value: number; active: boolean }) 
     const start = performance.now()
     function tick(now: number) {
       const progress = Math.min(1, (now - start) / duration)
-      setDisplay(formatAnimatedCount(value, progress))
+      if (ref.current) ref.current.textContent = formatAnimatedCount(value, progress)
       if (progress < 1) frame = window.requestAnimationFrame(tick)
     }
     frame = window.requestAnimationFrame(tick)
     return () => window.cancelAnimationFrame(frame)
   }, [active, value])
 
-  return <span className="landing-metric-value">{display}</span>
+  return <span ref={ref} className="landing-metric-value">{initial}</span>
 }
 
 function RevealSection({
@@ -204,32 +206,50 @@ export function PublicLanding({
   const [scrolled, setScrolled] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [introPhase, setIntroPhase] = useState<IntroPhase>(initialIntroPhase)
-  const metricsReveal = useRevealOnce<HTMLElement>()
+  const [showRest, setShowRest] = useState(false)
   const pageRef = useRef<HTMLDivElement>(null)
+  const brandRef = useRef<HTMLDivElement>(null)
+  const heroArtRef = useRef<HTMLDivElement>(null)
+  const progressRef = useRef<HTMLSpanElement>(null)
 
-  // El scroll alimenta el hilo de progreso, el giro del emblema y el paralaje del héroe.
+  // Primero se pinta lo que se ve; el resto se arma por partes para no congelar el inicio en celulares.
+  useEffect(() => startTransition(() => setShowRest(true)), [])
+
+  // El scroll mueve el hilo de progreso, el emblema del encabezado y el del héroe. Se escribe en cada elemento:
+  // una variable en la raíz obligaría a recalcular la página completa en cada cuadro.
   useEffect(() => {
     const motion = !isReducedMotion()
+    const mark = brandRef.current?.querySelector<SVGElement>('.xok-emblem')
     let frame = 0
+    let max = 0
     function update() {
       frame = 0
       const y = window.scrollY
       setScrolled(y > 12)
-      const page = pageRef.current
-      if (!page || !motion) return
-      const max = document.documentElement.scrollHeight - window.innerHeight
-      page.style.setProperty('--scroll-y', String(Math.round(y)))
-      page.style.setProperty('--scroll-progress', max > 0 ? Math.min(1, y / max).toFixed(4) : '0')
+      if (!motion) return
+      if (progressRef.current) progressRef.current.style.transform = `scaleX(${max > 0 ? Math.min(1, y / max).toFixed(4) : 0})`
+      if (mark) mark.style.transform = `rotate(${(y * 0.15).toFixed(1)}deg)`
+      // Fuera de pantalla ya no hace falta moverlo.
+      if (heroArtRef.current && y < window.innerHeight * 1.5) {
+        heroArtRef.current.style.transform = `translateY(${(y * 0.18).toFixed(1)}px) rotate(${(y * 0.05).toFixed(2)}deg)`
+      }
     }
     function onScroll() {
       if (!frame) frame = window.requestAnimationFrame(update)
     }
-    update()
+    function measure() {
+      max = document.documentElement.scrollHeight - window.innerHeight
+      onScroll()
+    }
+    measure()
+    const size = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null
+    if (pageRef.current) size?.observe(pageRef.current)
     window.addEventListener('scroll', onScroll, { passive: true })
-    window.addEventListener('resize', onScroll)
+    window.addEventListener('resize', measure)
     return () => {
+      size?.disconnect()
       window.removeEventListener('scroll', onScroll)
-      window.removeEventListener('resize', onScroll)
+      window.removeEventListener('resize', measure)
       window.cancelAnimationFrame(frame)
     }
   }, [])
@@ -266,7 +286,7 @@ export function PublicLanding({
     <header className="landing-header" data-scrolled={scrolled ? 'true' : undefined}>
       <Greca className="landing-greca" />
       <div className="landing-container landing-header-inner">
-        <div className="landing-brand">
+        <div className="landing-brand" ref={brandRef}>
           <XokbilLockup />
         </div>
 
@@ -326,14 +346,16 @@ export function PublicLanding({
           </div>
         </div>
       </nav>}
-      <span className="landing-progress" aria-hidden="true" />
+      <span ref={progressRef} className="landing-progress" aria-hidden="true" />
     </header>
 
     <main id="inicio-contenido" tabIndex={-1} className="landing-main">
       {/* b. Héroe en dos columnas */}
       <section className="landing-hero" aria-labelledby="landing-hero-title">
         <Greca className="landing-hero-greca" />
-        <XokbilEmblem className="landing-hero-emblem" stitch />
+        <div className="landing-hero-emblem" ref={heroArtRef} aria-hidden="true">
+          <StitchedEmblem delay={250} ready={introPhase !== 'playing'} />
+        </div>
         <StitchLine
           className="landing-hero-stitch"
           viewBox="0 0 1120 80"
@@ -373,6 +395,46 @@ export function PublicLanding({
         </div>
       </section>
 
+      {showRest && <LandingRest onSignIn={onSignIn} onSignUp={onSignUp} />}
+    </main>
+
+    {/* j. Pie */}
+    <footer className="landing-footer">
+      <div className="landing-container landing-footer-inner">
+        <div className="landing-footer-brand">
+          <XokbilLockup />
+          <p>© Xokbil Studio · Hecho para Tekit, Yucatán</p>
+        </div>
+        <div className="landing-footer-links">
+          <button type="button" className="landing-text-button" onClick={() => setPrivacyOpen(true)}>
+            Aviso de privacidad
+          </button>
+          <a className="landing-footer-link" href="/privacidad/" target="_blank" rel="noopener noreferrer">
+            Aviso completo
+          </a>
+          <a className="landing-footer-link" href="/terminos/" target="_blank" rel="noopener noreferrer">
+            Términos de uso
+          </a>
+          <a
+            className="landing-footer-link"
+            href="https://github.com/almeida-crypto/Xokbil-Studio"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Versión 0.1.0
+          </a>
+        </div>
+      </div>
+    </footer>
+
+    <PrivacyNoticeDrawer open={privacyOpen} onClose={() => setPrivacyOpen(false)} />
+  </div>
+}
+
+/** Todo lo que queda debajo de la primera pantalla. */
+function LandingRest({ onSignIn, onSignUp }: { onSignIn: () => void; onSignUp: () => void }) {
+  const metricsReveal = useRevealOnce<HTMLElement>()
+  return <>
       {/* c. Cifras reales del producto */}
       <section
         ref={metricsReveal.ref}
@@ -547,7 +609,7 @@ export function PublicLanding({
                   nuestro emblema: puntada por puntada.
                 </p>
               </div>
-              <XokbilEmblem className="landing-tekit-emblem" stitch />
+              <StitchedEmblem className="landing-tekit-emblem" delay={250} />
             </div>
           </div>
         </div>
@@ -557,7 +619,7 @@ export function PublicLanding({
       <RevealSection labelledBy="landing-final-title" className="landing-section">
         <div className="landing-container">
           <div className="landing-cta-final">
-            <XokbilEmblem className="landing-cta-emblem" stitch />
+            <StitchedEmblem className="landing-cta-emblem" delay={120} />
             <h2 id="landing-final-title" className="landing-heading">
               Organiza tu taller <em>hoy</em>
             </h2>
@@ -575,39 +637,7 @@ export function PublicLanding({
           </div>
         </div>
       </RevealSection>
-    </main>
-
-    {/* j. Pie */}
-    <footer className="landing-footer">
-      <div className="landing-container landing-footer-inner">
-        <div className="landing-footer-brand">
-          <XokbilLockup />
-          <p>© Xokbil Studio · Hecho para Tekit, Yucatán</p>
-        </div>
-        <div className="landing-footer-links">
-          <button type="button" className="landing-text-button" onClick={() => setPrivacyOpen(true)}>
-            Aviso de privacidad
-          </button>
-          <a className="landing-footer-link" href="/privacidad/" target="_blank" rel="noopener noreferrer">
-            Aviso completo
-          </a>
-          <a className="landing-footer-link" href="/terminos/" target="_blank" rel="noopener noreferrer">
-            Términos de uso
-          </a>
-          <a
-            className="landing-footer-link"
-            href="https://github.com/almeida-crypto/Xokbil-Studio"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Versión 0.1.0
-          </a>
-        </div>
-      </div>
-    </footer>
-
-    <PrivacyNoticeDrawer open={privacyOpen} onClose={() => setPrivacyOpen(false)} />
-  </div>
+  </>
 }
 
 export default PublicLanding

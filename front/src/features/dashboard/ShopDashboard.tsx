@@ -6,7 +6,7 @@ import { EmptyState } from '../../ui/EmptyState'
 import { KpiCard } from '../../ui/KpiCard'
 import { PageHeader } from '../../ui/PageHeader'
 import { Icon } from '../../ui/visuals'
-import { XokbilEmblem } from '../../ui/XokbilEmblem'
+import { StitchedEmblem } from '../../ui/XokbilEmblem'
 import { TasksCard, type PendingTask } from './Dashboard'
 
 export type TodaySale = { folio: string; createdAt: string; totalCents: number }
@@ -38,7 +38,7 @@ export function ShopDashboard({ sales, stock, soldOut, published, tasks, isAdmin
       kicker={greetingFor(now.getHours())}
       title="Inicio"
       subtitle={dateFmt.format(now)}
-      art={<XokbilEmblem stitch />}
+      art={<StitchedEmblem delay={200} />}
       primaryAction={<Link className="button" to="/venta"><Icon name="cart" />Nueva venta</Link>}
       secondaryActions={isAdmin ? [{ label: 'Registrar compra', icon: 'truck', to: '/compras' }] : []}
     />

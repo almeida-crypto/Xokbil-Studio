@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { animatedValue } from '../domain/presentation'
 import { prefersReducedMotion, useInView } from './useInView'
 
@@ -17,14 +17,26 @@ export function CountUp({
   delay?: number
 }) {
   const { ref, visible } = useInView<HTMLSpanElement>(0.3)
-  const [display, setDisplay] = useState(() => (prefersReducedMotion() ? value : 0))
-  const shown = useRef(display)
+  const [initial] = useState(() => (prefersReducedMotion() ? value : 0))
+  const shown = useRef(initial)
+  const digits = useRef<HTMLSpanElement>(null)
+  const formatRef = useRef(format)
+
+  // Si cambia el formato (no el número), el texto que ya se ve también se actualiza.
+  useLayoutEffect(() => {
+    formatRef.current = format
+    if (digits.current) digits.current.textContent = format(shown.current)
+  })
 
   useEffect(() => {
     if (!visible) return
+    const show = (next: number) => {
+      shown.current = next
+      const text = formatRef.current(next)
+      if (digits.current && digits.current.textContent !== text) digits.current.textContent = text
+    }
     if (prefersReducedMotion()) {
-      shown.current = value
-      setDisplay(value)
+      show(value)
       return
     }
     const from = shown.current
@@ -33,8 +45,7 @@ export function CountUp({
       const start = performance.now()
       const tick = (now: number) => {
         const next = animatedValue(from, value, (now - start) / duration)
-        shown.current = next
-        setDisplay(next)
+        show(next)
         if (next !== value) frame = window.requestAnimationFrame(tick)
       }
       frame = window.requestAnimationFrame(tick)
@@ -47,6 +58,6 @@ export function CountUp({
 
   return <span ref={ref} className="count-up">
     <span className="sr-only">{format(value)}</span>
-    <span aria-hidden="true">{format(display)}</span>
+    <span ref={digits} aria-hidden="true">{format(initial)}</span>
   </span>
 }

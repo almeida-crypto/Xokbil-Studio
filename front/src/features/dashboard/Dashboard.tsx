@@ -9,7 +9,7 @@ import { KpiCard } from '../../ui/KpiCard'
 import { PageHeader } from '../../ui/PageHeader'
 import { Icon, StageTag } from '../../ui/visuals'
 import { useInView } from '../../ui/useInView'
-import { XokbilEmblem } from '../../ui/XokbilEmblem'
+import { StitchedEmblem } from '../../ui/XokbilEmblem'
 
 export type PendingTask = {
   id: string
@@ -155,7 +155,7 @@ export function Dashboard({
       kicker={greetingFor(now.getHours())}
       title="Inicio"
       subtitle={dateFmt.format(now)}
-      art={<XokbilEmblem stitch />}
+      art={<StitchedEmblem delay={200} />}
       primaryAction={canSell
         ? <Link className="button" to="/venta"><Icon name="cart" />Nueva venta</Link>
         : <Link className="button" to="/produccion"><Icon name="board" />Abrir producción</Link>}

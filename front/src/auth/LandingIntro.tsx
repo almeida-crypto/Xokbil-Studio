@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { Greca, StitchLine } from '../ui/visuals'
-import { XokbilEmblem } from '../ui/XokbilEmblem'
+import { StitchedEmblem } from '../ui/XokbilEmblem'
 
 const NAME = 'XOKBIL STUDIO'
 /** Momento en que el telón se levanta y empieza a verse la presentación. */
@@ -79,7 +79,7 @@ export function LandingIntro({ onReveal, onDone }: { onReveal: () => void; onDon
     <div className="landing-intro-stage" ref={stageRef} aria-hidden="true">
       <div className="landing-intro-mark" ref={markRef}>
         <div className="landing-intro-spin">
-          <XokbilEmblem stitch />
+          <StitchedEmblem />
         </div>
       </div>
       <div className="landing-intro-word">

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { scrollSectionProgress, showcaseStep } from '../domain/emblem'
-import { XokbilEmblem } from '../ui/XokbilEmblem'
+import { scrollSectionProgress, showcasePose, showcaseStep } from '../domain/emblem'
+import { createEmblemPainter } from '../ui/emblemCanvas'
 
 const steps = [
   {
@@ -33,37 +33,55 @@ function prefersReducedMotion(): boolean {
 export function EmblemShowcase() {
   const sectionRef = useRef<HTMLElement>(null)
   const stickyRef = useRef<HTMLDivElement>(null)
+  const emblemRef = useRef<HTMLCanvasElement>(null)
+  const haloRef = useRef<HTMLSpanElement>(null)
   const [reduced] = useState(prefersReducedMotion)
   const [step, setStep] = useState<0 | 1 | 2>(reduced ? 2 : 0)
 
   useEffect(() => {
     const section = sectionRef.current
     const sticky = stickyRef.current
-    if (!section || !sticky) return
-    if (reduced) {
-      section.style.setProperty('--p', '1')
-      return
-    }
+    const emblem = emblemRef.current
+    const halo = haloRef.current
+    if (!section || !sticky || !emblem || !halo) return
+    let progress = reduced ? 1 : 0
+    const painter = createEmblemPainter(emblem, (cell) => showcasePose(cell, progress))
+    if (reduced) return () => painter.destroy()
     let frame = 0
+    let painted = -1
+    let stickyTop = 0
+    let stickyHeight = 0
     function update() {
       frame = 0
-      if (!section || !sticky) return
-      const stickyTop = parseFloat(getComputedStyle(sticky).top) || 0
+      if (!section || !emblem || !halo) return
       const box = section.getBoundingClientRect()
-      const progress = scrollSectionProgress(box.top - stickyTop, box.height, sticky.offsetHeight)
-      section.style.setProperty('--p', progress.toFixed(4))
+      progress = scrollSectionProgress(box.top - stickyTop, box.height, stickyHeight)
+      // Antes y después de la sección el avance no cambia: no hay nada que dibujar.
+      if (progress === painted) return
+      painted = progress
+      emblem.style.transform = `rotate(${((1 - progress) * -60).toFixed(2)}deg) scale(${(0.8 + progress * 0.2).toFixed(3)})`
+      halo.style.opacity = (0.35 + progress * 0.65).toFixed(3)
+      halo.style.transform = `scale(${(0.55 + progress * 0.55).toFixed(3)})`
+      painter.paint()
       setStep(showcaseStep(progress))
     }
     function schedule() {
       if (!frame) frame = window.requestAnimationFrame(update)
     }
-    update()
+    function measure() {
+      if (!sticky) return
+      stickyTop = parseFloat(getComputedStyle(sticky).top) || 0
+      stickyHeight = sticky.offsetHeight
+      schedule()
+    }
+    measure()
     window.addEventListener('scroll', schedule, { passive: true })
-    window.addEventListener('resize', schedule)
+    window.addEventListener('resize', measure)
     return () => {
       window.removeEventListener('scroll', schedule)
-      window.removeEventListener('resize', schedule)
+      window.removeEventListener('resize', measure)
       window.cancelAnimationFrame(frame)
+      painter.destroy()
     }
   }, [reduced])
 
@@ -76,8 +94,8 @@ export function EmblemShowcase() {
     <div ref={stickyRef} className="emblem-showcase-sticky">
       <div className="landing-container emblem-showcase-grid">
         <div className="emblem-showcase-art" aria-hidden="true">
-          <span className="emblem-showcase-halo" />
-          <XokbilEmblem />
+          <span ref={haloRef} className="emblem-showcase-halo" />
+          <canvas ref={emblemRef} className="xok-emblem" width={1} height={1} />
         </div>
 
         <div className="emblem-showcase-copy">

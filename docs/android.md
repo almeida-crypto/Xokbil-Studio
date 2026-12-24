@@ -37,7 +37,7 @@ Mientras no exista el archivo `assetlinks.json` (paso 3 de abajo), la app muestr
    - Eliminación de cuentas: `https://xokbil-studio.vercel.app/privacidad/#eliminar-cuenta`
    - Seguridad de los datos: nombre, correo, teléfono, fotos o archivos (comprobantes) e información de compra. Se cifran en tránsito y no se venden.
    - Una cuenta de prueba para que Google revise las secciones con acceso.
-5. **Antes de pedir la publicación,** pon el correo de contacto en los términos (`public/terminos/index.html`, línea `CONTACT_EMAIL`). El aviso de privacidad ya lo tiene.
+5. El correo de contacto ya está en el aviso de privacidad y en los términos. Si cambia, edita la línea `CONTACT_EMAIL` en las dos páginas.
 
 Para firmar desde la terminal, crea `front/android/keystore.properties` (Git lo ignora) con `storeFile`, `storePassword`, `keyAlias` y `keyPassword`, y ejecuta `./gradlew bundleRelease`.
 

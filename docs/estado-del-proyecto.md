@@ -106,10 +106,9 @@ El 28 de noviembre también se recorrió el flujo completo en la web con las tre
 4. **Metraje y costo** a partir del patronaje validado.
 5. **Contraseñas filtradas:** si el proyecto pasa al plan Pro de Supabase, activar **Prevent use of leaked passwords** en **Authentication → Sign In / Providers → Email**. El plan gratuito no lo permite.
 6. **Publicar en Google Play** siguiendo [android.md](android.md): firma, huella en `assetlinks.json` y prueba cerrada.
-7. **Correo de contacto** en el aviso de privacidad y los términos: Google Play lo exige.
-8. **Avisos al cliente y al negocio** (correo o notificación) cuando cambia una solicitud. Hoy se consultan dentro de la app.
-9. **Pago del anticipo en línea** (por ejemplo, Mercado Pago). Requiere un plan de hospedaje que permita uso comercial.
-10. **Proteger `main`:** en GitHub, exigir que la revisión automática pase antes de fusionar un pull request.
+7. **Avisos al cliente y al negocio** (correo o notificación) cuando cambia una solicitud. Hoy se consultan dentro de la app.
+8. **Pago del anticipo en línea** (por ejemplo, Mercado Pago). Requiere un plan de hospedaje que permita uso comercial.
+9. **Proteger `main`:** en GitHub, exigir que la revisión automática pase antes de fusionar un pull request.
 
 ## Datos de prueba que se conservan
 

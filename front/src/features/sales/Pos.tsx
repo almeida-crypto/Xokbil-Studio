@@ -5,7 +5,7 @@ import { cartTotals, changeDue, validateCart, type CartLine } from '../../domain
 import { matchesSearch, money } from '../../lib/format'
 import { BottomSheet } from '../../ui/BottomSheet'
 import { EmptyState } from '../../ui/EmptyState'
-import { Garment } from '../../ui/Garment'
+import { ProductVisual } from '../../ui/ProductVisual'
 import { PageHeader } from '../../ui/PageHeader'
 import { StockBadge } from '../../ui/StockBadge'
 import { Icon } from '../../ui/visuals'
@@ -67,7 +67,7 @@ export function Pos({
 
   const visibleGarments = useMemo(() => {
     return garments.filter((item) =>
-      matchesSearch(`${item.code} ${item.garment} ${item.size} ${item.fabricName} ${item.designName ?? ''}`, search))
+      matchesSearch(`${item.code} ${item.title ?? ''} ${item.garment} ${item.size} ${item.fabricName} ${item.designName ?? ''}`, search))
   }, [garments, search])
 
   const cartLines: CartLine[] = useMemo(() => syncedCart.map((entry) => ({
@@ -440,15 +440,9 @@ export function Pos({
                 onClick={() => addToCart(item)}
               >
                 <span className="pos-product-thumb" aria-hidden="true">
-                  <Garment back={false} garment={item.garment} collar={item.collar} sleeve={item.sleeve}
-                    pockets={item.garment === 'Guayabera tradicional' ? 'Cuatro bolsas' : 'Dos bolsas'}
-                    frontPleats={item.garment === 'Guayabera tradicional' ? 6 : 0} backPleats={0}
-                    pleatWidth={0.3} pleatGap={0.3}
-                    fabric={item.fabricName} fabricColor={item.fabricColorHex}
-                    design={item.designName} placement={item.designName ? 'left' : undefined}
-                    animated={false} />
+                  <ProductVisual product={item} />
                 </span>
-                <span className="pos-product-name">{item.garment}</span>
+                <span className="pos-product-name">{item.title ?? item.garment}</span>
                 <span className="pos-product-meta">{item.code} · Talla {item.size}</span>
                 <StockBadge quantity={item.stock} threshold={settings.lowStockGarments} unit={item.stock === 1 ? 'pza' : 'pzas'} />
                 <span className="pos-product-price">{money.format(item.unitPriceCents / 100)}</span>

@@ -62,6 +62,29 @@ function StagePipeline({ orders, canProduce }: { orders: Order[]; canProduce: bo
   </section>
 }
 
+/** Pendientes del día con enlace directo a donde se resuelven. */
+export function TasksCard({ tasks }: { tasks: PendingTask[] }) {
+  return <section className="card tasks-card" aria-labelledby="tasks-title">
+    <div className="tasks-header">
+      <h2 id="tasks-title">Tareas pendientes</h2>
+      <span className="meta">{tasks.length === 0 ? 'Al día' : `${tasks.length} ${tasks.length === 1 ? 'pendiente' : 'pendientes'}`}</span>
+    </div>
+    {tasks.length > 0
+      ? <ul className="tasks-list">
+        {tasks.map((task, index) => <li key={task.id} style={{ '--i': index } as CSSProperties}>
+          <Link className="task-row" to={task.to}>
+            <span className="task-row-label">{task.label}</span>
+            <span className="task-row-right">
+              <span className="task-count" data-tone={task.tone}>{task.countText ?? task.count}</span>
+              <Icon name="chevron" />
+            </span>
+          </Link>
+        </li>)}
+      </ul>
+      : <p className="tasks-done">No hay tareas pendientes en este momento.</p>}
+  </section>
+}
+
 export function Dashboard({
   orders, canSell, canProduce, finishedStock = 0, tasks = [],
 }: {
@@ -139,25 +162,7 @@ export function Dashboard({
       secondaryActions={canSell ? [{ label: 'Nuevo pedido', icon: 'plus', to: '/pedidos/configurador' }] : []}
     />
 
-    <section className="card tasks-card" aria-labelledby="tasks-title">
-      <div className="tasks-header">
-        <h2 id="tasks-title">Tareas pendientes</h2>
-        <span className="meta">{tasks.length === 0 ? 'Al día' : `${tasks.length} ${tasks.length === 1 ? 'pendiente' : 'pendientes'}`}</span>
-      </div>
-      {tasks.length > 0
-        ? <ul className="tasks-list">
-          {tasks.map((task, index) => <li key={task.id} style={{ '--i': index } as CSSProperties}>
-            <Link className="task-row" to={task.to}>
-              <span className="task-row-label">{task.label}</span>
-              <span className="task-row-right">
-                <span className="task-count" data-tone={task.tone}>{task.countText ?? task.count}</span>
-                <Icon name="chevron" />
-              </span>
-            </Link>
-          </li>)}
-        </ul>
-        : <p className="tasks-done">No hay tareas pendientes en este momento.</p>}
-    </section>
+    <TasksCard tasks={tasks} />
 
     <div className="kpi-grid" aria-label="Indicadores del taller">
       <KpiCard

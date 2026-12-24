@@ -13,6 +13,7 @@ import {
 import { roleLabels, type WorkshopRole } from '../../auth/WorkshopAccess'
 import { formatInviteCode, inviteStatus, inviteWhatsAppUrl } from '../../domain/account'
 import type { PriceList } from '../../domain/quotes'
+import type { BusinessKind } from '../../domain/shops'
 import { DataTable, type DataTableColumn } from '../../ui/DataTable'
 import { Drawer } from '../../ui/Drawer'
 import { EmptyState } from '../../ui/EmptyState'
@@ -31,10 +32,11 @@ const inviteStatusTone: Record<ReturnType<typeof inviteStatus>, string> = {
   Revocada: 'invite-status-revoked',
 }
 
-export function PreferencesPage({ client, workshop, workshopName }: DataProps & { workshopName: string }) {
+export function PreferencesPage({ client, workshop, workshopName, business }: DataProps & { workshopName: string; business: BusinessKind }) {
   const [params, setParams] = useSearchParams()
   const rawTab = params.get('tab')
-  const tab: PrefTab = rawTab === 'precios' || rawTab === 'equipo' ? rawTab : 'taller'
+  const isMaker = business === 'maker'
+  const tab: PrefTab = rawTab === 'equipo' || (rawTab === 'precios' && isMaker) ? rawTab : 'taller'
 
   const loader = useCallback(async (api: DataProps['client'], workshopId: string, signal: AbortSignal) => {
     const [settings, priceList, team, invites] = await Promise.all([
@@ -74,9 +76,9 @@ export function PreferencesPage({ client, workshop, workshopName }: DataProps & 
     const email = String(form.get('email') ?? '').trim()
     const rfc = String(form.get('rfc') ?? '').trim().toUpperCase()
     const ticketFooter = String(form.get('ticketFooter') ?? '').trim()
-    const defaultQuoteDays = Number(String(form.get('defaultQuoteDays') ?? '15').trim())
-    const lowStockFabricM = Number(String(form.get('lowStockFabricM') ?? '5').trim())
-    const lowStockThreadSpools = Number(String(form.get('lowStockThreadSpools') ?? '2').trim())
+    const defaultQuoteDays = Number(String(form.get('defaultQuoteDays') ?? data?.settings.defaultQuoteDays ?? '15').trim())
+    const lowStockFabricM = Number(String(form.get('lowStockFabricM') ?? data?.settings.lowStockFabricM ?? '5').trim())
+    const lowStockThreadSpools = Number(String(form.get('lowStockThreadSpools') ?? data?.settings.lowStockThreadSpools ?? '2').trim())
     const lowStockGarments = Number(String(form.get('lowStockGarments') ?? '2').trim())
 
     if (phone && (!/^[\d\s()-]+$/.test(phone) || digits.length !== 10)) {
@@ -124,7 +126,7 @@ export function PreferencesPage({ client, workshop, workshopName }: DataProps & 
       await saveWorkshopSettings(client, workshop, pending.current.id, nextSettings)
       pending.current = null
       setData((current) => current && { ...current, settings: nextSettings })
-      setNotice('Datos y preferencias del taller guardados.')
+      setNotice('Datos y preferencias guardados.')
     } catch (failure) {
       setError(businessError(failure) ?? 'No pudimos guardar los datos del taller.')
     } finally {
@@ -296,20 +298,20 @@ export function PreferencesPage({ client, workshop, workshopName }: DataProps & 
   return <>
     <PageHeader
       title="Preferencias"
-      subtitle={`Configuración de ${workshopName}, lista de precios y miembros del taller.`}
+      subtitle={isMaker ? `Configuración de ${workshopName}, lista de precios y miembros del taller.` : `Configuración de ${workshopName} y miembros de la tienda.`}
     />
 
     <div className="tab-bar" role="tablist" aria-label="Secciones de preferencias">
       <button type="button" role="tab" className="tab-btn" aria-selected={tab === 'taller'}
-        onClick={() => setParams({ tab: 'taller' }, { replace: true })}>Taller</button>
-      <button type="button" role="tab" className="tab-btn" aria-selected={tab === 'precios'}
-        onClick={() => setParams({ tab: 'precios' }, { replace: true })}>Precios</button>
+        onClick={() => setParams({ tab: 'taller' }, { replace: true })}>{isMaker ? 'Taller' : 'Tienda'}</button>
+      {isMaker && <button type="button" role="tab" className="tab-btn" aria-selected={tab === 'precios'}
+        onClick={() => setParams({ tab: 'precios' }, { replace: true })}>Precios</button>}
       <button type="button" role="tab" className="tab-btn" aria-selected={tab === 'equipo'}
         onClick={() => setParams({ tab: 'equipo' }, { replace: true })}>Equipo</button>
     </div>
 
     {tab === 'taller' && <form className="card workflow-card" onSubmit={(event) => void submitSettings(event)} noValidate style={{ maxWidth: '52rem' }}>
-      <h2>Datos del taller para tickets y cotizaciones</h2>
+      <h2>{isMaker ? 'Datos del taller para tickets y cotizaciones' : 'Datos de la tienda para tickets'}</h2>
       <div className="form-grid">
         <div className="field">
           <label htmlFor="pref-address">Dirección</label>
@@ -335,7 +337,7 @@ export function PreferencesPage({ client, workshop, workshopName }: DataProps & 
 
       <h2 style={{ marginTop: 8 }}>Reglas operativas y alertas de existencia baja</h2>
       <div className="form-grid">
-        <div className="field">
+        {isMaker && <><div className="field">
           <label htmlFor="pref-quote-days">Vigencia predeterminada de cotizaciones (días)</label>
           <input id="pref-quote-days" name="defaultQuoteDays" type="number" min={1} max={90}
             defaultValue={data.settings.defaultQuoteDays} />
@@ -349,7 +351,7 @@ export function PreferencesPage({ client, workshop, workshopName }: DataProps & 
           <label htmlFor="pref-low-thread">Mínimo de hilos (carretes)</label>
           <input id="pref-low-thread" name="lowStockThreadSpools" type="number" min={0}
             defaultValue={data.settings.lowStockThreadSpools} />
-        </div>
+        </div></>}
         <div className="field">
           <label htmlFor="pref-low-garment">Mínimo de prendas terminadas (piezas)</label>
           <input id="pref-low-garment" name="lowStockGarments" type="number" min={0}
@@ -372,7 +374,7 @@ export function PreferencesPage({ client, workshop, workshopName }: DataProps & 
       <section className="data-surface" aria-label="Miembros del equipo">
         <div className="section-heading section-heading-padded">
           <div>
-            <h2>Miembros del taller</h2>
+            <h2>{isMaker ? 'Miembros del taller' : 'Miembros de la tienda'}</h2>
             <p className="meta">Personas con acceso activo. Invita nuevos integrantes con un código de 7 días.</p>
           </div>
           <button type="button" className="button" onClick={openInviteDrawer}>
@@ -393,7 +395,7 @@ export function PreferencesPage({ client, workshop, workshopName }: DataProps & 
         <div className="section-heading section-heading-padded">
           <div>
             <h2>Invitaciones</h2>
-            <p className="meta">Códigos de un solo uso con vigencia de 7 días para Mostrador o Producción.</p>
+            <p className="meta">Códigos de un solo uso con vigencia de 7 días{isMaker ? ' para Mostrador o Producción' : ''}.</p>
           </div>
         </div>
         {inviteListError && <p className="field-error" role="alert" style={{ margin: '0 16px 12px' }}>{inviteListError}</p>}
@@ -461,10 +463,10 @@ export function PreferencesPage({ client, workshop, workshopName }: DataProps & 
                 />
                 <span>
                   <strong>Mostrador</strong>
-                  <span className="meta">Punto de venta, pedidos, abonos, cotizaciones y clientes.</span>
+                  <span className="meta">{isMaker ? 'Punto de venta, pedidos, abonos, cotizaciones y clientes.' : 'Punto de venta, existencias y clientes.'}</span>
                 </span>
               </label>
-              <label className="invite-role-option">
+              {isMaker && <label className="invite-role-option">
                 <input
                   type="radio"
                   name="inviteRole"
@@ -477,7 +479,7 @@ export function PreferencesPage({ client, workshop, workshopName }: DataProps & 
                   <strong>Producción</strong>
                   <span className="meta">Tablero de etapas, fichas técnicas y consulta de materiales.</span>
                 </span>
-              </label>
+              </label>}
             </fieldset>
 
             <p className="meta">Vigencia fija de 7 días. Podrás revocar el código en cualquier momento mientras no se haya usado.</p>

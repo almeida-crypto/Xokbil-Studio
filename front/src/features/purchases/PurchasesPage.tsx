@@ -1,12 +1,14 @@
 import { useCallback, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { businessError, useWorkshopData, type DataProps } from '../../../../apis/errors'
+import { loadFinishedGarments } from '../../../../apis/finishedGarments'
 import { loadInventory } from '../../../../apis/inventory'
 import {
   loadPurchases, loadSuppliers, registerWorkshopPurchase,
-  type PurchaseLineInput, type PurchaseRecord,
+  type PurchaseKind, type PurchaseLineInput, type PurchaseRecord,
 } from '../../../../apis/purchases'
 import { parseCents } from '../../domain/orders'
+import type { BusinessKind } from '../../domain/shops'
 import { downloadCsv } from '../../lib/csvDownload'
 import { matchesSearch, money } from '../../lib/format'
 import { DataTable, type DataTableColumn } from '../../ui/DataTable'
@@ -22,10 +24,16 @@ const metersFmt = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 3 })
 
 type DraftLine = {
   id: string
-  kind: 'fabrics' | 'threads'
+  kind: PurchaseKind
   itemId: string
   quantity: string
   unitCost: string
+}
+
+const kindText: Record<PurchaseKind, { option: string; name: string; quantity: string; unit: string }> = {
+  fabrics: { option: 'Tela (metros)', name: 'Tela', quantity: 'Metros', unit: 'm' },
+  threads: { option: 'Hilo (carretes)', name: 'Hilo', quantity: 'Carretes', unit: 'pzas' },
+  garments: { option: 'Prenda terminada (piezas)', name: 'Prenda', quantity: 'Piezas', unit: 'pzas' },
 }
 
 const sortOptions = [
@@ -34,13 +42,20 @@ const sortOptions = [
   { value: 'total-desc', label: 'Mayor importe' },
 ] as const
 
-export function PurchasesPage({ client, workshop }: DataProps) {
+export function PurchasesPage({ client, workshop, business }: DataProps & { business: BusinessKind }) {
+  const isMaker = business === 'maker'
+  const articles = isMaker ? { one: 'material', many: 'materiales', title: 'Materiales' } : { one: 'prenda', many: 'prendas', title: 'Prendas' }
   const loader = useCallback(async (api: DataProps['client'], workshopId: string, signal: AbortSignal) => {
-    const [purchases, suppliers, catalog] = await Promise.all([
+    const [purchases, suppliers, { fabrics, threads }, garments] = await Promise.all([
       loadPurchases(api, workshopId, signal),
       loadSuppliers(api, workshopId, signal),
       loadInventory(api, workshopId, signal),
+      loadFinishedGarments(api, workshopId, signal),
     ])
+    const catalog: Record<PurchaseKind, { id: string; name: string; code: string }[]> = {
+      fabrics, threads,
+      garments: garments.map((item) => ({ id: item.id, code: item.code, name: `${item.title ?? item.garment} · Talla ${item.size}` })),
+    }
     return { purchases, suppliers, catalog }
   }, [])
 
@@ -88,17 +103,22 @@ export function PurchasesPage({ client, workshop }: DataProps) {
     setError('')
     setSupplierId(activeSuppliers[0]?.id ?? '')
     setNote('')
-    const firstKind: 'fabrics' | 'threads' = catalog?.fabrics.length ? 'fabrics' : 'threads'
-    const firstItemId = firstKind === 'fabrics' ? catalog?.fabrics[0]?.id ?? '' : catalog?.threads[0]?.id ?? ''
-    setLines([{ id: crypto.randomUUID(), kind: firstKind, itemId: firstItemId, quantity: '1', unitCost: '' }])
+    setLines([newLine()])
     setCreateOpen(true)
   }
 
+  const kinds: readonly PurchaseKind[] = isMaker ? ['fabrics', 'threads', 'garments'] : ['garments']
+
+  /** Línea nueva con el primer artículo que aún no está en la compra. */
+  function newLine(used: readonly DraftLine[] = []): DraftLine {
+    const isFree = (kind: PurchaseKind, id: string) => !used.some((line) => line.kind === kind && line.itemId === id)
+    const kind = kinds.find((option) => catalog?.[option].some((item) => isFree(option, item.id))) ?? kinds[0]
+    const itemId = catalog?.[kind].find((item) => isFree(kind, item.id))?.id ?? catalog?.[kind][0]?.id ?? ''
+    return { id: crypto.randomUUID(), kind, itemId, quantity: '1', unitCost: '' }
+  }
+
   function addDraftLine() {
-    if (!catalog) return
-    const kind: 'fabrics' | 'threads' = catalog.fabrics.length ? 'fabrics' : 'threads'
-    const itemId = kind === 'fabrics' ? catalog.fabrics[0]?.id ?? '' : catalog.threads[0]?.id ?? ''
-    setLines((current) => [...current, { id: crypto.randomUUID(), kind, itemId, quantity: '1', unitCost: '' }])
+    setLines((current) => [...current, newLine(current)])
   }
 
   function updateDraftLine(id: string, patch: Partial<DraftLine>) {
@@ -107,8 +127,7 @@ export function PurchasesPage({ client, workshop }: DataProps) {
       if (line.id !== id) return line
       const next = { ...line, ...patch }
       if (patch.kind && catalog) {
-        const list = patch.kind === 'fabrics' ? catalog.fabrics : catalog.threads
-        next.itemId = list[0]?.id ?? ''
+        next.itemId = catalog[patch.kind][0]?.id ?? ''
       }
       return next
     }))
@@ -137,19 +156,19 @@ export function PurchasesPage({ client, workshop }: DataProps) {
       return
     }
     if (!lines.length || lines.length > 50) {
-      setError('Agrega entre 1 y 50 materiales a la compra.')
+      setError('Agrega entre 1 y 50 artículos a la compra.')
       return
     }
     const parsedLines: PurchaseLineInput[] = []
     const seen = new Set<string>()
     for (const line of lines) {
       if (!line.itemId) {
-        setError('Selecciona el material en cada línea.')
+        setError('Selecciona el artículo en cada línea.')
         return
       }
       const key = `${line.kind}:${line.itemId}`
       if (seen.has(key)) {
-        setError('Agrupa cada tela o hilo en una sola línea.')
+        setError('Agrupa cada artículo en una sola línea.')
         return
       }
       seen.add(key)
@@ -158,8 +177,8 @@ export function PurchasesPage({ client, workshop }: DataProps) {
         setError('Ingresa una cantidad positiva en cada línea.')
         return
       }
-      if (line.kind === 'threads' && !Number.isInteger(qty)) {
-        setError('Los hilos se compran en carretes enteros.')
+      if (line.kind !== 'fabrics' && !Number.isInteger(qty)) {
+        setError(line.kind === 'threads' ? 'Los hilos se compran en carretes enteros.' : 'Las prendas se compran en piezas enteras.')
         return
       }
       const unitCents = parseCents(line.unitCost)
@@ -205,7 +224,7 @@ export function PurchasesPage({ client, workshop }: DataProps) {
       { header: 'Folio', value: (p) => p.folio },
       { header: 'Fecha', value: (p) => p.createdAt.slice(0, 10) },
       { header: 'Proveedor', value: (p) => p.supplierName },
-      { header: 'Materiales', value: (p) => p.lines.map((l) => `${l.itemName} (${l.quantity})`).join('; ') },
+      { header: 'Artículos', value: (p) => p.lines.map((l) => `${l.itemName} (${l.quantity})`).join('; ') },
       { header: 'Total MXN', value: (p) => (p.totalCents / 100).toFixed(2) },
       { header: 'Nota', value: (p) => p.note ?? '' },
     ])
@@ -213,6 +232,7 @@ export function PurchasesPage({ client, workshop }: DataProps) {
 
   if (!data) return <LoadingData title="Compras" failed={failed} retry={retry} />
 
+  const hasArticles = kinds.some((kind) => data.catalog[kind].length > 0)
   const filterCount = [supplierFilter, fromDate, toDate].filter(Boolean).length
 
   const columns: DataTableColumn<PurchaseRecord>[] = [
@@ -235,10 +255,10 @@ export function PurchasesPage({ client, workshop }: DataProps) {
     },
     {
       key: 'lines',
-      header: 'Materiales',
+      header: 'Artículos',
       hideOnTablet: true,
       mobileRole: 'meta',
-      render: (p) => `${p.lines.length} ${p.lines.length === 1 ? 'material' : 'materiales'}`,
+      render: (p) => `${p.lines.length} ${p.lines.length === 1 ? 'artículo' : 'artículos'}`,
     },
     {
       key: 'total',
@@ -263,7 +283,9 @@ export function PurchasesPage({ client, workshop }: DataProps) {
   return <>
     <PageHeader
       title="Compras"
-      subtitle="Entradas de telas e hilos por proveedor. Actualiza existencias y costo por metro."
+      subtitle={isMaker
+        ? 'Entradas de telas, hilos y prendas por proveedor. Actualiza existencias y costos.'
+        : 'Prendas que compras a tus proveedores. Suma existencias y guarda el costo de cada una.'}
       primaryAction={<button type="button" className="button" onClick={openNewPurchase}><Icon name="plus" />Nueva compra</button>}
       secondaryActions={[
         { label: 'Proveedores', icon: 'truck', to: '/proveedores' },
@@ -277,7 +299,7 @@ export function PurchasesPage({ client, workshop }: DataProps) {
       <DataToolbar
         search={{
           id: 'purchases-search',
-          label: 'Buscar por folio, proveedor o material',
+          label: `Buscar por folio, proveedor o ${articles.one}`,
           value: query,
           onChange: setQuery,
         }}
@@ -309,7 +331,7 @@ export function PurchasesPage({ client, workshop }: DataProps) {
         rows={visible}
         getRowKey={(p) => p.id}
         columns={columns}
-        caption="Compras de materiales del taller"
+        caption="Compras registradas"
         empty={purchases.length
           ? <EmptyState
             message="No hay compras que coincidan con esos filtros."
@@ -324,10 +346,10 @@ export function PurchasesPage({ client, workshop }: DataProps) {
 
     <Drawer
       open={createOpen}
-      title="Nueva compra de materiales"
+      title={`Nueva compra de ${articles.many}`}
       subtitle="Suma existencias al inventario y registra el movimiento automáticamente."
       onClose={() => { if (!saving) setCreateOpen(false) }}
-      footer={activeSuppliers.length > 0 && <>
+      footer={activeSuppliers.length > 0 && hasArticles && <>
         <button type="button" className="button button-secondary" disabled={saving} onClick={() => setCreateOpen(false)}>Cancelar</button>
         <button type="submit" form="purchase-form" className="button" disabled={saving}>
           {saving ? 'Guardando…' : `Registrar compra (${money.format(estimatedTotalCents / 100)})`}
@@ -337,6 +359,9 @@ export function PurchasesPage({ client, workshop }: DataProps) {
       {activeSuppliers.length === 0 ? <EmptyState
         message="Necesitas al menos un proveedor activo para registrar una compra."
         action={{ label: 'Ir a Proveedores', icon: 'truck', to: '/proveedores' }}
+      /> : !hasArticles ? <EmptyState
+        message={`Primero registra ${isMaker ? 'los materiales o prendas' : 'las prendas'} que vas a comprar.`}
+        action={{ label: 'Ir a Productos', icon: 'tag', to: '/inventario?tab=prendas' }}
       /> : <form id="purchase-form" className="workflow-card" onSubmit={(event) => void submitPurchase(event)} noValidate>
         <div className="field">
           <label htmlFor="new-pur-supplier">Proveedor</label>
@@ -346,14 +371,14 @@ export function PurchasesPage({ client, workshop }: DataProps) {
         </div>
 
         <div className="section-heading">
-          <h3>Materiales</h3>
+          <h3>{articles.title}</h3>
           <button type="button" className="button button-secondary" disabled={saving || lines.length >= 50} onClick={addDraftLine}>
             <Icon name="plus" />Agregar línea
           </button>
         </div>
 
         {lines.map((line, index) => {
-          const materialList = line.kind === 'fabrics' ? (catalog?.fabrics ?? []) : (catalog?.threads ?? [])
+          const articleList = catalog?.[line.kind] ?? []
           return <div key={line.id} className="workflow-card inset">
             <div className="section-heading">
               <strong>Línea {index + 1}</strong>
@@ -361,23 +386,22 @@ export function PurchasesPage({ client, workshop }: DataProps) {
                 onClick={() => removeDraftLine(line.id)}>Quitar</button>}
             </div>
             <div className="form-grid">
-              <div className="field">
+              {kinds.length > 1 && <div className="field">
                 <label htmlFor={`pl-kind-${line.id}`}>Tipo</label>
                 <select id={`pl-kind-${line.id}`} value={line.kind} disabled={saving}
-                  onChange={(event) => updateDraftLine(line.id, { kind: event.target.value as 'fabrics' | 'threads' })}>
-                  <option value="fabrics">Tela (metros)</option>
-                  <option value="threads">Hilo (carretes)</option>
+                  onChange={(event) => updateDraftLine(line.id, { kind: event.target.value as PurchaseKind })}>
+                  {kinds.map((kind) => <option key={kind} value={kind}>{kindText[kind].option}</option>)}
                 </select>
-              </div>
+              </div>}
               <div className="field">
-                <label htmlFor={`pl-item-${line.id}`}>Material</label>
+                <label htmlFor={`pl-item-${line.id}`}>{kindText[line.kind].name}</label>
                 <select id={`pl-item-${line.id}`} value={line.itemId} disabled={saving}
                   onChange={(event) => updateDraftLine(line.id, { itemId: event.target.value })}>
-                  {materialList.map((item) => <option key={item.id} value={item.id}>{item.name} ({item.code})</option>)}
+                  {articleList.map((item) => <option key={item.id} value={item.id}>{item.name} ({item.code})</option>)}
                 </select>
               </div>
               <div className="field">
-                <label htmlFor={`pl-qty-${line.id}`}>{line.kind === 'fabrics' ? 'Metros' : 'Carretes'}</label>
+                <label htmlFor={`pl-qty-${line.id}`}>{kindText[line.kind].quantity}</label>
                 <input id={`pl-qty-${line.id}`} inputMode={line.kind === 'fabrics' ? 'decimal' : 'numeric'}
                   value={line.quantity} disabled={saving}
                   onChange={(event) => updateDraftLine(line.id, { quantity: event.target.value })} />
@@ -412,12 +436,12 @@ export function PurchasesPage({ client, workshop }: DataProps) {
           <div><dt>Total</dt><dd className="money">{money.format(detailPurchase.totalCents / 100)}</dd></div>
         </dl>
         {detailPurchase.note && <p className="hint">Nota: {detailPurchase.note}</p>}
-        <h3>Detalle de materiales</h3>
+        <h3>Detalle de la compra</h3>
         <div className="table-wrap">
           <table className="embroidery-table">
             <thead>
               <tr>
-                <th scope="col">Material</th>
+                <th scope="col">Artículo</th>
                 <th scope="col" className="numeric-cell">Cantidad</th>
                 <th scope="col" className="numeric-cell">Unitario</th>
                 <th scope="col" className="numeric-cell">Importe</th>
@@ -427,9 +451,9 @@ export function PurchasesPage({ client, workshop }: DataProps) {
               {detailPurchase.lines.map((line) => <tr key={line.position}>
                 <td>
                   <strong>{line.itemName}</strong>
-                  <div className="meta">{line.kind === 'fabrics' ? 'Tela' : 'Hilo'} · {line.itemCode}</div>
+                  <div className="meta">{kindText[line.kind].name} · {line.itemCode}</div>
                 </td>
-                <td className="numeric-cell">{metersFmt.format(line.quantity)} {line.kind === 'fabrics' ? 'm' : 'pzas'}</td>
+                <td className="numeric-cell">{metersFmt.format(line.quantity)} {kindText[line.kind].unit}</td>
                 <td className="numeric-cell">{money.format(line.unitCostCents / 100)}</td>
                 <td className="numeric-cell">{money.format(line.lineTotalCents / 100)}</td>
               </tr>)}

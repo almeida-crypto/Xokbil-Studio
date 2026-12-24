@@ -3,6 +3,7 @@ import type { Order } from '../front/src/domain/orders'
 import type { WorkshopRole } from './auth'
 import { loadProduction, loadSales } from './orders'
 import { loadWorkshopSettings, type WorkshopSettings } from './settings'
+import { loadShopProfile } from './shops'
 
 export type DailyIncomePoint = {
   date: string
@@ -99,12 +100,13 @@ export type DashboardSnapshot = {
   orders: Order[]
   settings: WorkshopSettings
   openQuoteRows: { status: string; valid_until: string }[]
-  finishedRows: { stock: number }[]
+  finishedRows: { stock: number; published: boolean }[]
   fabricsRows: { stock_meters: number | string; color_hex: string | null }[]
   threadsRows: { stock_spools: number; color_hex: string | null }[]
   hasPriceList: boolean
-  completedSalesTodayRows: { total_cents: number; created_at: string }[]
+  completedSalesTodayRows: { folio: string; total_cents: number; created_at: string }[]
   monthExpensesCount: number
+  catalogPublished: boolean
 }
 
 /** Carga en paralelo el resumen operativo de Inicio respetando las políticas de cada rol. */
@@ -119,7 +121,7 @@ export async function loadDashboardSnapshot(
   const canSell = role === 'admin' || role === 'counter'
   const isAdmin = role === 'admin'
 
-  const [orders, settings, openQuoteRows, finishedRows, fabricsRows, threadsRows, hasPriceList, completedSalesTodayRows, monthExpensesCount] = await Promise.all([
+  const [orders, settings, openQuoteRows, finishedRows, fabricsRows, threadsRows, hasPriceList, completedSalesTodayRows, monthExpensesCount, catalogPublished] = await Promise.all([
     (canSell ? loadSales : loadProduction)(client, workshopId, signal),
     loadWorkshopSettings(client, workshopId, signal),
     canSell
@@ -133,9 +135,9 @@ export async function loadDashboardSnapshot(
       : Promise.resolve([]),
     (async () => {
       try {
-        const { data, error } = await client.from('finished_garments').select('stock')
+        const { data, error } = await client.from('finished_garments').select('stock,published')
           .eq('workshop_id', workshopId).abortSignal(signal)
-        return error || !data ? [] : (data as { stock: number }[])
+        return error || !data ? [] : (data as { stock: number; published: boolean }[])
       } catch { return [] }
     })(),
     (async () => {
@@ -164,10 +166,10 @@ export async function loadDashboardSnapshot(
     canSell
       ? (async () => {
         try {
-          const { data, error } = await client.from('counter_sales').select('total_cents,created_at,status')
+          const { data, error } = await client.from('counter_sales').select('folio,total_cents,created_at,status')
             .eq('workshop_id', workshopId).eq('status', 'completed')
-            .gte('created_at', `${todayIso}T00:00:00-06:00`).abortSignal(signal)
-          return error || !data ? [] : (data as { total_cents: number; created_at: string }[])
+            .gte('created_at', `${todayIso}T00:00:00-06:00`).order('created_at', { ascending: false }).abortSignal(signal)
+          return error || !data ? [] : (data as { folio: string; total_cents: number; created_at: string }[])
         } catch { return [] }
       })()
       : Promise.resolve([]),
@@ -180,6 +182,8 @@ export async function loadDashboardSnapshot(
         } catch { return -1 }
       })()
       : Promise.resolve(-1),
+    // Si no se puede consultar, se asume publicado para no mostrar un pendiente falso.
+    loadShopProfile(client, workshopId, signal).then(({ profile }) => profile?.published ?? false).catch(() => true),
   ])
 
   return {
@@ -192,5 +196,6 @@ export async function loadDashboardSnapshot(
     hasPriceList,
     completedSalesTodayRows,
     monthExpensesCount,
+    catalogPublished,
   }
 }

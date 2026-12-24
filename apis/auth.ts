@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { AuthCallbackResult } from '../front/src/domain/account'
+import type { BusinessKind } from '../front/src/domain/shops'
 import { loadSupabaseClient } from './supabaseClient'
 
 export const roleLabels = {
@@ -9,7 +10,7 @@ export const roleLabels = {
 } as const
 
 export type WorkshopRole = keyof typeof roleLabels
-export type Membership = { id: string; name: string; role: WorkshopRole }
+export type Membership = { id: string; name: string; role: WorkshopRole; kind: BusinessKind }
 
 export async function signInWithEmail(client: SupabaseClient, email: string, password: string) {
   const { error } = await client.auth.signInWithPassword({ email, password })
@@ -186,11 +187,13 @@ export async function loadUserMemberships(
   client: SupabaseClient, userId: string, signal: AbortSignal,
 ): Promise<Membership[]> {
   const { data, error } = await client.from('workshop_members')
-    .select('role, workshop:workshops!inner(id,name)').eq('user_id', userId).abortSignal(signal)
+    .select('role, workshop:workshops!inner(id,name,kind)').eq('user_id', userId).abortSignal(signal)
   if (error || !data) throw error ?? new Error('No se pudieron cargar las membresías.')
-  const rows = data as unknown as { role: string; workshop: { id: string; name: string } }[]
+  const rows = data as unknown as { role: string; workshop: { id: string; name: string; kind: string } }[]
   return rows.flatMap(({ role, workshop }) =>
-    Object.hasOwn(roleLabels, role) && workshop ? [{ ...workshop, role: role as WorkshopRole }] : [])
+    Object.hasOwn(roleLabels, role) && workshop ? [{
+      id: workshop.id, name: workshop.name, role: role as WorkshopRole, kind: workshop.kind === 'reseller' ? 'reseller' : 'maker',
+    }] : [])
 }
 
 export async function loadCurrentUserEmail(client: SupabaseClient): Promise<string> {

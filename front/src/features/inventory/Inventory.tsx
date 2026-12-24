@@ -3,13 +3,14 @@ import { useSearchParams } from 'react-router-dom'
 import type { WorkshopRole } from '../../auth/WorkshopAccess'
 import type { DstDesign } from '../../domain/dst'
 import { imageAccept, type EmbroideryFileKind } from '../../domain/embroideryFiles'
-import type { FinishedGarment, FinishedMovement, ParsedFinishedGarment, ParsedFinishedMovement } from '../../domain/finishedGarments'
+import type { FinishedGarment, FinishedMovement, ParsedFinishedMovement } from '../../domain/finishedGarments'
 import {
   adjustmentNoteLimit, adjustmentReasons, inventoryLimits, inventoryStock, matchesInventoryStock, parseAdjustment,
   parseInventoryFields, type AdjustmentReason, type InventoryAdjustment, type InventoryCatalog, type InventoryFields, type InventoryIssue, type InventoryItem, type InventoryKind, type InventoryStockFilter,
 } from '../../domain/inventory'
 import type { Customer } from '../../domain/orders'
 import type { PriceList } from '../../domain/quotes'
+import { fitsBusiness, type BusinessKind } from '../../domain/shops'
 import { matchesSearch } from '../../lib/format'
 import { DataTable, type DataTableColumn } from '../../ui/DataTable'
 import { DataToolbar } from '../../ui/DataToolbar'
@@ -23,6 +24,7 @@ import { Icon, type IconName } from '../../ui/visuals'
 import type { WorkshopAdjustmentEntry } from '../../../../apis/inventory'
 import { FinishedGarmentsPanel, type MoveResult } from './FinishedGarmentsPanel'
 import { PriceListPanel } from './PriceListPanel'
+import type { SaveProduct } from './ProductForm'
 import { StockAdjustmentsPanel } from './StockAdjustmentsPanel'
 
 const meters = new Intl.NumberFormat('es-MX', { style: 'unit', unit: 'meter', maximumFractionDigits: 3 })
@@ -98,8 +100,8 @@ const materialSortOptions = [
 ] as const
 
 export function Inventory({
-  catalog, editor, files, role = editor ? 'admin' : 'production',
-  finishedGarments = [], customers = [], onCreateFinished, onMoveFinished, loadFinishedMovements,
+  catalog, editor, files, role = editor ? 'admin' : 'production', business = 'maker',
+  finishedGarments = [], productCosts, customers = [], onSaveProduct, onMoveFinished, loadFinishedMovements,
   materialAdjustments = [], finishedMovements = [],
   priceList = null, onSavePriceList,
   thresholds = DEFAULT_STOCK_THRESHOLDS,
@@ -111,7 +113,9 @@ export function Inventory({
   role?: WorkshopRole
   finishedGarments?: FinishedGarment[]
   customers?: Customer[]
-  onCreateFinished?: (input: ParsedFinishedGarment) => Promise<{ id: string } | { message: string }>
+  business?: BusinessKind
+  productCosts?: Readonly<Record<string, number>>
+  onSaveProduct?: SaveProduct
   onMoveFinished?: (item: FinishedGarment, movement: ParsedFinishedMovement) => Promise<MoveResult>
   loadFinishedMovements?: (itemId: string) => Promise<FinishedMovement[]>
   materialAdjustments?: readonly WorkshopAdjustmentEntry[]
@@ -125,7 +129,8 @@ export function Inventory({
 }) {
   const [params, setParams] = useSearchParams()
   const rawTab = params.get('tab')
-  const tab: ProductTab = rawTab === 'telas' || rawTab === 'hilos' || rawTab === 'bordados'
+  const tab: ProductTab = !fitsBusiness(business, `/inventario?tab=${rawTab ?? ''}`) ? 'prendas'
+    : rawTab === 'telas' || rawTab === 'hilos' || rawTab === 'bordados'
     || rawTab === 'ajustes' || rawTab === 'etiquetas' || (rawTab === 'precios' && Boolean(onSavePriceList))
     ? rawTab
     : 'prendas'
@@ -263,16 +268,16 @@ export function Inventory({
   }
 
   const titles: Record<ProductTab, { title: string; subtitle: string }> = {
-    prendas: { title: 'Prendas terminadas', subtitle: 'Catálogo disponible para venta en mostrador y control de existencias.' },
+    prendas: { title: business === 'maker' ? 'Prendas terminadas' : 'Prendas en venta', subtitle: 'Catálogo disponible para venta en mostrador y control de existencias.' },
     telas: { title: 'Materiales', subtitle: 'Telas e hilos con color real y existencias del taller.' },
     hilos: { title: 'Materiales', subtitle: 'Telas e hilos con color real y existencias del taller.' },
     bordados: { title: 'Bordados', subtitle: 'Diseños del taller, archivos DST y referencias visuales.' },
-    ajustes: { title: 'Ajustes de stock', subtitle: 'Historial unificado de movimientos de prendas y materiales.' },
+    ajustes: { title: 'Ajustes de stock', subtitle: business === 'maker' ? 'Historial unificado de movimientos de prendas y materiales.' : 'Historial de entradas, ventas y ajustes de tus prendas.' },
     etiquetas: { title: 'Etiquetas', subtitle: 'Códigos de barras 50 × 30 mm listos para imprimir.' },
     precios: { title: 'Lista de precios', subtitle: 'Tarifas base para cotizaciones del taller.' },
   }
 
-  const primaryAction = tab === 'prendas' && role === 'admin' && onCreateFinished
+  const primaryAction = tab === 'prendas' && onSaveProduct
     ? <button type="button" className="button" onClick={() => setCreateFinishedOpen(true)}><Icon name="plus" />Nueva prenda</button>
     : (tab === 'telas' || tab === 'hilos' || tab === 'bordados') && editor
       ? <button type="button" className="button" onClick={() => { setProblem(undefined); setEditing({ mode: 'new' }) }}>
@@ -409,9 +414,11 @@ export function Inventory({
     />
 
     <div className="tab-bar" role="tablist" aria-label="Secciones de productos">
-      <button type="button" role="tab" className="tab-btn" aria-selected={tab === 'prendas'} onClick={() => chooseTab('prendas')}>Prendas terminadas</button>
-      <button type="button" role="tab" className="tab-btn" aria-selected={isMaterials} onClick={() => chooseTab('telas')}>Materiales</button>
-      <button type="button" role="tab" className="tab-btn" aria-selected={tab === 'bordados'} onClick={() => chooseTab('bordados')}>Bordados</button>
+      <button type="button" role="tab" className="tab-btn" aria-selected={tab === 'prendas'} onClick={() => chooseTab('prendas')}>{titles.prendas.title}</button>
+      {business === 'maker' && <>
+        <button type="button" role="tab" className="tab-btn" aria-selected={isMaterials} onClick={() => chooseTab('telas')}>Materiales</button>
+        <button type="button" role="tab" className="tab-btn" aria-selected={tab === 'bordados'} onClick={() => chooseTab('bordados')}>Bordados</button>
+      </>}
       <button type="button" role="tab" className="tab-btn" aria-selected={tab === 'ajustes'} onClick={() => chooseTab('ajustes')}>Ajustes de stock</button>
       <button type="button" role="tab" className="tab-btn" aria-selected={tab === 'etiquetas'} onClick={() => chooseTab('etiquetas')}>Etiquetas</button>
       {onSavePriceList && <button type="button" role="tab" className="tab-btn" aria-selected={tab === 'precios'} onClick={() => chooseTab('precios')}>Precios</button>}
@@ -435,7 +442,9 @@ export function Inventory({
       catalog={catalog}
       customers={customers}
       role={role}
-      onCreate={onCreateFinished}
+      business={business}
+      costs={productCosts}
+      onSave={onSaveProduct}
       onMove={onMoveFinished}
       loadMovements={loadFinishedMovements}
       createOpen={createFinishedOpen}

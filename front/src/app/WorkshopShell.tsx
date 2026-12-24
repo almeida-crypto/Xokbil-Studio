@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { roleLabels, type WorkshopRole } from '../auth/WorkshopAccess'
+import { fitsBusiness, type BusinessKind } from '../domain/shops'
 import { BottomSheet } from '../ui/BottomSheet'
 import { ThemeToggle } from '../ui/ThemeToggle'
 import { Greca, Icon, type IconName } from '../ui/visuals'
@@ -32,6 +33,7 @@ const routeAccess: Record<string, readonly WorkshopRole[]> = {
   '/produccion': ['admin', 'production'],
   '/inventario': ['admin', 'counter', 'production'],
   '/clientes': ['admin', 'counter'],
+  '/catalogo': ['admin'],
   '/compras': ['admin'],
   '/proveedores': ['admin'],
   '/gastos': ['admin'],
@@ -87,6 +89,14 @@ export const navGroups: readonly NavGroup[] = [
     ],
   },
   {
+    id: 'catalogo',
+    label: 'Mi catálogo',
+    shortLabel: 'Catálogo',
+    icon: 'share',
+    to: '/catalogo',
+    roles: ['admin'],
+  },
+  {
     id: 'ventas',
     label: 'Ventas',
     shortLabel: 'Ventas',
@@ -140,9 +150,9 @@ export const navGroups: readonly NavGroup[] = [
   },
 ]
 
-export function canOpen(role: WorkshopRole, path: string) {
+export function canOpen(role: WorkshopRole, path: string, kind: BusinessKind = 'maker') {
   const allowed = routeAccess[path]
-  return Boolean(allowed && allowed.includes(role))
+  return Boolean(allowed && allowed.includes(role) && fitsBusiness(kind, path))
 }
 
 /** Determina si un enlace del menú está activo considerando pathname y query pertinentes. */
@@ -238,9 +248,10 @@ export function Notice({ title, detail, children }: { title: string; detail: str
 }
 
 export function WorkshopShell({
-  role, workshopName, controls, pendingCount = 0, children,
+  role, kind, workshopName, controls, pendingCount = 0, children,
 }: {
   role: WorkshopRole
+  kind: BusinessKind
   workshopName: string
   controls: ReactNode
   pendingCount?: number
@@ -309,10 +320,10 @@ export function WorkshopShell({
   }, [tabletGroupId])
 
   const visibleGroups = navGroups
-    .filter((group) => group.roles.includes(role))
+    .filter((group) => group.roles.includes(role) && (!group.to || fitsBusiness(kind, group.to)))
     .map((group) => ({
       ...group,
-      items: group.items?.filter((item) => item.roles.includes(role)),
+      items: group.items?.filter((item) => item.roles.includes(role) && fitsBusiness(kind, item.to)),
     }))
     .filter((group) => group.to || (group.items && group.items.length > 0))
 
@@ -325,6 +336,7 @@ export function WorkshopShell({
   }
 
   const canSell = canOpen(role, '/venta')
+  const takesOrders = canOpen(role, '/pedidos', kind)
   const label = roleLabels[role]
   const activeTabletGroup = visibleGroups.find((group) => group.id === tabletGroupId)
   const pendingBadge = pendingCount > 0
@@ -481,7 +493,12 @@ export function WorkshopShell({
         {pendingCount > 0 && <span className="mobile-nav-dot" aria-hidden="true" />}
       </Link>
 
-      {canSell
+      {canSell && !takesOrders
+        ? <Link to="/ventas" className="mobile-nav-item" aria-current={location.pathname === '/ventas' ? 'page' : undefined}>
+          <Icon name="receipt" />
+          <span>Ventas</span>
+        </Link>
+        : canSell
         ? <Link to="/pedidos" className="mobile-nav-item" aria-current={isNavLinkActive('/pedidos', location.pathname, location.search) ? 'page' : undefined}>
           <Icon name="orders" />
           <span>Pedidos</span>
@@ -517,7 +534,7 @@ export function WorkshopShell({
       </button>
     </nav>
 
-    <BottomSheet open={moreOpen} title="Menú del taller" onClose={() => setMoreOpen(false)}>
+    <BottomSheet open={moreOpen} title={kind === 'maker' ? 'Menú del taller' : 'Menú de la tienda'} onClose={() => setMoreOpen(false)}>
       <div className="more-sheet-content">
         <div className="more-sheet-meta">
           <span className="meta">{workshopName} · {label}</span>

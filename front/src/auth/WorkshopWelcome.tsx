@@ -5,6 +5,7 @@ import { acceptWorkshopInvite, createWorkshop } from '../../../apis/workshops'
 import {
   cleanInviteCode, formatInviteCode, isValidInviteCode, validateWorkshopName,
 } from '../domain/account'
+import { businessKinds, type BusinessKind } from '../domain/shops'
 import { Icon } from '../ui/visuals'
 import { AuthSplitLayout } from './AuthSplitLayout'
 
@@ -21,6 +22,7 @@ export function WorkshopWelcome({
 }) {
   const [mode, setMode] = useState<WelcomeMode>('create')
   const [workshopName, setWorkshopName] = useState('')
+  const [kind, setKind] = useState<BusinessKind>('maker')
   const [inviteCode, setInviteCode] = useState('')
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
@@ -36,10 +38,10 @@ export function WorkshopWelcome({
     setPending(true)
     setError('')
     try {
-      const workshopId = await createWorkshop(client, workshopName)
+      const workshopId = await createWorkshop(client, workshopName, kind)
       onWorkshopJoined(workshopId)
     } catch (failure) {
-      setError(businessError(failure) ?? 'No pudimos registrar tu taller. Intenta de nuevo en un momento.')
+      setError(businessError(failure) ?? 'No pudimos registrar tu negocio. Intenta de nuevo en un momento.')
     } finally {
       setPending(false)
     }
@@ -71,7 +73,7 @@ export function WorkshopWelcome({
 
   return <AuthSplitLayout title="Te damos la bienvenida" wide>
     <p className="secondary-text">
-      Tu cuenta está lista. Registra tu propio taller o entra al de tu equipo con un código de invitación.
+      Tu cuenta está lista. Registra tu negocio o entra al de tu equipo con un código de invitación.
     </p>
 
     <div className="welcome-mode-grid" role="tablist" aria-label="Cómo empezar">
@@ -83,7 +85,7 @@ export function WorkshopWelcome({
         onClick={() => switchMode('create')}
       >
         <Icon name="home" />
-        <span>Registrar mi taller</span>
+        <span>Registrar mi negocio</span>
       </button>
       <button
         type="button"
@@ -99,14 +101,22 @@ export function WorkshopWelcome({
 
     {mode === 'create'
       ? <form className="workflow-card" onSubmit={(event) => void handleCreate(event)} noValidate>
+        <fieldset className="invite-role-fieldset" disabled={pending}>
+          <legend>¿Cómo trabaja tu negocio?</legend>
+          {businessKinds.map((option) => <label key={option.value} className="invite-role-option">
+            <input type="radio" name="businessKind" value={option.value} checked={kind === option.value}
+              onChange={() => setKind(option.value)} />
+            <span><strong>{option.label}</strong><span className="meta">{option.detail}</span></span>
+          </label>)}
+        </fieldset>
         <div className="field">
-          <label htmlFor="welcome-workshop-name">Nombre del taller</label>
+          <label htmlFor="welcome-workshop-name">Nombre del negocio</label>
           <input
             id="welcome-workshop-name"
             name="workshopName"
             type="text"
             maxLength={100}
-            placeholder="Ej. Guayaberas Tekit"
+            placeholder={kind === 'maker' ? 'Ej. Guayaberas Tekit' : 'Ej. Guayaberas del Centro'}
             value={workshopName}
             onChange={(event) => setWorkshopName(event.target.value)}
             disabled={pending}
@@ -116,7 +126,7 @@ export function WorkshopWelcome({
         </div>
         {error && <p className="field-error" role="alert">{error}</p>}
         <button className="button" type="submit" disabled={pending}>
-          {pending ? 'Registrando taller…' : 'Registrar mi taller'}
+          {pending ? 'Registrando…' : 'Registrar mi negocio'}
         </button>
       </form>
       : <form className="workflow-card" onSubmit={(event) => void handleAcceptInvite(event)} noValidate>

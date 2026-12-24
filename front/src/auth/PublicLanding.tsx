@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import { INTRO_SESSION_KEY, shouldPlayIntro } from '../domain/emblem'
 import { formatAnimatedCount, PRODUCT_METRICS } from '../domain/presentation'
 import { ThemeToggle } from '../ui/ThemeToggle'
@@ -279,6 +280,7 @@ export function PublicLanding({
           <button type="button" className="landing-nav-link" onClick={() => scrollToSection('sec-equipo')}>
             Para tu equipo
           </button>
+          <Link className="landing-nav-link" to="/tiendas">Ver tiendas</Link>
         </nav>
 
         <div className="landing-header-actions">
@@ -313,6 +315,7 @@ export function PublicLanding({
           <button type="button" className="landing-mobile-link" onClick={() => scrollToSection('sec-equipo')}>
             Para tu equipo
           </button>
+          <Link className="landing-mobile-link" to="/tiendas">Ver tiendas</Link>
           <div className="landing-mobile-actions">
             <button type="button" className="button" onClick={() => { setMobileMenuOpen(false); onSignUp() }}>
               Crear cuenta

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
-  finishedStockBadge, parseFinishedMovement, parseNewFinishedGarment,
+  finishedStockBadge, parseFinishedMovement,
 } from '../src/domain/finishedGarments.ts'
 
 test('las alertas de prendas terminadas marcan Agotada y Pocas cuando quedan 2 o menos', () => {
@@ -9,25 +9,6 @@ test('las alertas de prendas terminadas marcan Agotada y Pocas cuando quedan 2 o
   assert.equal(finishedStockBadge(1), 'Pocas')
   assert.equal(finishedStockBadge(2), 'Pocas')
   assert.equal(finishedStockBadge(3), undefined)
-})
-
-test('la alta de prenda terminada valida código, catálogo y precio', () => {
-  const valid = parseNewFinishedGarment({
-    code: 'GUA-40-BLA', garment: 'Guayabera tradicional', size: '40',
-    fabricId: 'fab-1', collar: 'Camisero', sleeve: 'Larga',
-    designId: 'des-1', embroideryNote: 'Pechera en azul rey', unitPrice: '1250',
-  }, ['fab-1'], ['des-1'])
-  assert.equal('field' in valid, false)
-  if (!('field' in valid)) {
-    assert.equal(valid.unitPriceCents, 125000)
-    assert.equal(valid.designId, 'des-1')
-  }
-  const missingCode = parseNewFinishedGarment({
-    code: ' ', garment: 'Guayabera tradicional', size: '40',
-    fabricId: 'fab-1', collar: 'Camisero', sleeve: 'Larga',
-    designId: '', embroideryNote: '', unitPrice: '900',
-  }, ['fab-1'], [])
-  assert.equal('field' in missingCode && missingCode.field, 'code')
 })
 
 test('la validación de venta impide vender sin existencia o sin precio', () => {

@@ -5,15 +5,20 @@ import { loadDashboardSnapshot } from '../../../../apis/reports'
 import type { WorkshopRole } from '../../auth/WorkshopAccess'
 import type { Order } from '../../domain/orders'
 import { quoteStatus } from '../../domain/quotes'
+import { fitsBusiness, type BusinessKind } from '../../domain/shops'
 import { todayMerida } from '../../lib/csvDownload'
 import { money } from '../../lib/format'
 import { LoadingData } from '../../ui/LoadingData'
 import { Dashboard, type PendingTask } from './Dashboard'
+import { ShopDashboard, type TodaySale } from './ShopDashboard'
 
 export type PendingSummary = {
   orders: Order[]
   openQuotes: number
   finishedStock: number
+  soldOut: number
+  published: number
+  todaySales: TodaySale[]
   tasks: PendingTask[]
   totalPending: number
 }
@@ -30,6 +35,7 @@ export async function loadPendingSummary(
   api: SupabaseClient,
   workshopId: string,
   role: WorkshopRole,
+  kind: BusinessKind,
   signal: AbortSignal,
 ): Promise<PendingSummary> {
   const canSell = role === 'admin' || role === 'counter'
@@ -39,7 +45,7 @@ export async function loadPendingSummary(
   const monthStart = `${today.slice(0, 7)}-01`
 
   const snapshot = await loadDashboardSnapshot(api, workshopId, role, today, monthStart, signal)
-  const { orders, settings, openQuoteRows, finishedRows, fabricsRows, threadsRows, hasPriceList, completedSalesTodayRows, monthExpensesCount } = snapshot
+  const { orders, settings, openQuoteRows, finishedRows, fabricsRows, threadsRows, hasPriceList, completedSalesTodayRows, monthExpensesCount, catalogPublished } = snapshot
 
   const openQuoteList = openQuoteRows.filter((row) => quoteStatus('open', String(row.valid_until)) === 'open')
   const expiringQuotes = openQuoteList.filter((row) => {
@@ -65,10 +71,10 @@ export async function loadPendingSummary(
   const readyUndelivered = orders.filter((order) => order.stage === 'Listo para entrega').length
   const withBalance = canSell ? orders.filter((order) => order.balance > 0).length : 0
 
-  const tasks: PendingTask[] = []
+  const allTasks: PendingTask[] = []
 
   if (canSell && todaySales.count > 0) {
-    tasks.push({
+    allTasks.push({
       id: 'today-sales',
       label: 'Ventas de mostrador hoy',
       count: todaySales.count,
@@ -78,7 +84,7 @@ export async function loadPendingSummary(
     })
   }
   if (readyUndelivered > 0) {
-    tasks.push({
+    allTasks.push({
       id: 'ready',
       label: 'Pedidos listos sin entregar',
       count: readyUndelivered,
@@ -87,7 +93,7 @@ export async function loadPendingSummary(
     })
   }
   if (canSell && withBalance > 0) {
-    tasks.push({
+    allTasks.push({
       id: 'balance',
       label: 'Pedidos con saldo pendiente',
       count: withBalance,
@@ -96,7 +102,7 @@ export async function loadPendingSummary(
     })
   }
   if (canSell && expiringQuotes > 0) {
-    tasks.push({
+    allTasks.push({
       id: 'expiring-quotes',
       label: 'Cotizaciones que vencen en 3 días o menos',
       count: expiringQuotes,
@@ -105,7 +111,7 @@ export async function loadPendingSummary(
     })
   }
   if (lowGarments > 0) {
-    tasks.push({
+    allTasks.push({
       id: 'low-garments',
       label: 'Prendas terminadas con existencia baja o agotada',
       count: lowGarments,
@@ -114,7 +120,7 @@ export async function loadPendingSummary(
     })
   }
   if (lowMaterials > 0) {
-    tasks.push({
+    allTasks.push({
       id: 'low-materials',
       label: 'Materiales con existencia baja o agotada',
       count: lowMaterials,
@@ -123,7 +129,7 @@ export async function loadPendingSummary(
     })
   }
   if (isAdmin && monthExpensesCount === 0) {
-    tasks.push({
+    allTasks.push({
       id: 'month-expenses',
       label: 'Gastos sin registrar este mes',
       count: 1,
@@ -133,7 +139,7 @@ export async function loadPendingSummary(
     })
   }
   if (isAdmin && !hasPriceList) {
-    tasks.push({
+    allTasks.push({
       id: 'price-list',
       label: 'Configurar lista de precios para cotizaciones',
       count: 1,
@@ -143,7 +149,7 @@ export async function loadPendingSummary(
     })
   }
   if (isAdmin && missingColors > 0) {
-    tasks.push({
+    allTasks.push({
       id: 'missing-colors',
       label: 'Materiales sin color real asignado',
       count: missingColors,
@@ -152,27 +158,43 @@ export async function loadPendingSummary(
     })
   }
 
+  if (isAdmin && !catalogPublished && finishedRows.length > 0) {
+    allTasks.push({
+      id: 'publish-catalog',
+      label: 'Publicar tu catálogo para que te encuentren',
+      count: 1,
+      countText: 'Pendiente',
+      to: '/catalogo',
+      tone: 'info',
+    })
+  }
+  const tasks = allTasks.filter((task) => fitsBusiness(kind, task.to))
+
   return {
     orders,
     openQuotes: openQuoteList.length,
     finishedStock,
+    soldOut: finishedRows.filter((row) => row.stock <= 0).length,
+    published: finishedRows.filter((row) => row.published).length,
+    todaySales: todaySalesFiltered.map((row) => ({ folio: row.folio, createdAt: row.created_at, totalCents: row.total_cents })),
     tasks,
     totalPending: tasks.filter((t) => t.id !== 'today-sales').length,
   }
 }
 
 export function DashboardPage({
-  client, workshop, role, canSell, canProduce, onPendingCount,
+  client, workshop, role, kind, canSell, canProduce, onPendingCount,
 }: DataProps & {
   role: WorkshopRole
+  kind: BusinessKind
   canSell: boolean
   canProduce: boolean
   onPendingCount?: (count: number) => void
 }) {
   const load = useCallback(
     (api: SupabaseClient, workshopId: string, signal: AbortSignal) =>
-      loadPendingSummary(api, workshopId, role, signal),
-    [role],
+      loadPendingSummary(api, workshopId, role, kind, signal),
+    [role, kind],
   )
   const { data, failed, retry } = useWorkshopData(client, workshop, load)
 
@@ -180,6 +202,10 @@ export function DashboardPage({
     if (data && onPendingCount) onPendingCount(data.totalPending)
   }, [data, onPendingCount])
 
+  if (data && kind === 'reseller') {
+    return <ShopDashboard sales={data.todaySales} stock={data.finishedStock} soldOut={data.soldOut} published={data.published}
+      tasks={data.tasks} isAdmin={role === 'admin'} />
+  }
   return data
     ? <Dashboard
       orders={data.orders}

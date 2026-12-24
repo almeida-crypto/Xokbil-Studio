@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { loadCurrentUserEmail, updateCurrentUserPassword } from '../../../../apis/auth'
 import { passwordErrorMessage } from '../../domain/account'
+import { InstallButton } from '../../ui/AppStatus'
 import { Account, type ChangePassword } from './Account'
 
 export function AccountPage({ client, role, workshop }: { client: SupabaseClient; role: string; workshop: string }) {
@@ -25,5 +26,8 @@ export function AccountPage({ client, role, workshop }: { client: SupabaseClient
     return { othersClosed: result.othersClosed }
   }
 
-  return <Account email={email} role={role} workshop={workshop} change={change} />
+  return <>
+    <Account email={email} role={role} workshop={workshop} change={change} />
+    <InstallButton />
+  </>
 }

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Xokbil Studio</string>
+    <color name="bosque">#142B25</color>
+    <style name="AppTheme" parent="@android:style/Theme.Translucent.NoTitleBar" />
+</resources>

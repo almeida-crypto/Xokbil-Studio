@@ -11,3 +11,5 @@
 | [estado-del-proyecto.md](estado-del-proyecto.md) | Avance por actividad, pruebas ejecutadas, historial y pendientes. |
 | [decisiones/0001-arquitectura.md](decisiones/0001-arquitectura.md) | ADR 0001: arquitectura `front → apis → Supabase`, sin servidor propio, RLS, `security definer`, folios e idempotencia. |
 | [decisiones/0002-estructura.md](decisiones/0002-estructura.md) | ADR 0002: reorganización del repositorio en `front/`, `apis/`, `back/` y `docs/`, y reglas de dependencia. |
+| [android.md](android.md) | App de Android: cómo probarla, firmarla y publicarla en Google Play. |
+| [decisiones/0003-app-android.md](decisiones/0003-app-android.md) | ADR 0003: app de Android como Trusted Web Activity sobre la web publicada. |

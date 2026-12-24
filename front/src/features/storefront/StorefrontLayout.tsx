@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { InstallButton } from '../../ui/AppStatus'
 import { ThemeToggle } from '../../ui/ThemeToggle'
 import { Greca } from '../../ui/visuals'
 import { XokbilLockup } from '../../ui/XokbilEmblem'
@@ -36,6 +37,7 @@ export function StorefrontLayout({ title, children }: { title: string; children:
         <span className="meta">Hecho para Tekit, Yucatán</span>
         <a className="text-link" href="/privacidad/" target="_blank" rel="noopener noreferrer">Privacidad</a>
         <a className="text-link" href="/terminos/" target="_blank" rel="noopener noreferrer">Términos</a>
+        <InstallButton />
       </div>
     </footer>
   </div>

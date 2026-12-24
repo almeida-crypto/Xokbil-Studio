@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type {
-  ParsedProduct, PublicProduct, PublicShop, PublicShopSummary, ShopProfile,
+  ParsedProduct, PublicProduct, PublicShop, PublicShopSummary, ShopProfile, ShopRequestSettings,
 } from '../front/src/domain/shops'
 
 const productBucket = 'products'
@@ -22,16 +22,33 @@ function withPhoto<T extends { photoUrl?: string }>(client: SupabaseClient, { ph
 
 export async function loadShopProfile(
   client: SupabaseClient, workshop: string, signal: AbortSignal,
-): Promise<{ slug: string; profile: ShopProfile | null }> {
+): Promise<{ slug: string; profile: ShopProfile | null; requests: ShopRequestSettings }> {
   const [shop, profile] = await Promise.all([
     client.from('workshops').select('slug').eq('id', workshop).abortSignal(signal).single(),
-    client.from('shop_profiles').select('published,headline,city,address,hours,whatsapp')
+    client.from('shop_profiles').select('published,headline,city,address,hours,whatsapp,accepts_custom,accepts_reserve,wholesale_min,payment_info')
       .eq('workshop_id', workshop).abortSignal(signal).maybeSingle(),
   ])
   if (shop.error) throw shop.error
   if (profile.error) throw profile.error
-  const row = profile.data as (Omit<ShopProfile, 'whatsapp'> & { whatsapp: string | null }) | null
-  return { slug: String(shop.data.slug), profile: row && { ...row, whatsapp: row.whatsapp ?? '' } }
+  const row = profile.data
+  return {
+    slug: String(shop.data.slug),
+    profile: row && {
+      published: row.published, headline: row.headline, city: row.city, address: row.address, hours: row.hours, whatsapp: row.whatsapp ?? '',
+    },
+    requests: {
+      acceptsCustom: row?.accepts_custom ?? false, acceptsReserve: row?.accepts_reserve ?? false,
+      wholesaleMin: row?.wholesale_min ?? undefined, paymentInfo: row?.payment_info ?? '',
+    },
+  }
+}
+
+export async function saveShopRequestSettings(client: SupabaseClient, workshop: string, settings: ShopRequestSettings) {
+  const { error } = await client.rpc('set_workshop_shop_requests', {
+    p_workshop: workshop, p_custom: settings.acceptsCustom, p_reserve: settings.acceptsReserve,
+    p_wholesale_min: settings.wholesaleMin ?? null, p_payment_info: settings.paymentInfo,
+  })
+  if (error) throw error
 }
 
 export async function saveShopProfile(client: SupabaseClient, workshop: string, profile: ShopProfile) {

@@ -24,6 +24,7 @@ export function StorefrontLayout({ title, children }: { title: string; children:
         <Link to="/tiendas" className="storefront-brand" aria-label="Xokbil Studio, tiendas"><XokbilLockup /></Link>
         <nav className="storefront-nav" aria-label="Navegación de tiendas">
           <Link to="/tiendas" className="landing-nav-link">Tiendas</Link>
+          <Link to="/mis-guayaberas" className="landing-nav-link">Mis guayaberas</Link>
           <Link to="/" className="landing-nav-link">Mi negocio</Link>
           <ThemeToggle />
         </nav>

@@ -8,6 +8,7 @@ import { EmptyState } from '../../ui/EmptyState'
 import { LoadingData } from '../../ui/LoadingData'
 import { Icon } from '../../ui/visuals'
 import { XokbilEmblem } from '../../ui/XokbilEmblem'
+import { useFavorites } from './FavoriteButton'
 import { StorefrontLayout } from './StorefrontLayout'
 
 export function ShopsPage({ client }: { client: SupabaseClient }) {
@@ -15,6 +16,8 @@ export function ShopsPage({ client }: { client: SupabaseClient }) {
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [query, setQuery] = useState('')
+  const [filter, setFilter] = useState<'' | 'custom' | 'wholesale' | 'favorites'>('')
+  const favorites = useFavorites(client)
 
   useEffect(() => {
     const request = new AbortController()
@@ -25,7 +28,12 @@ export function ShopsPage({ client }: { client: SupabaseClient }) {
     return () => request.abort()
   }, [client, attempt])
 
-  const visible = shops?.filter((shop) => matchesSearch(`${shop.name} ${shop.city} ${shop.headline}`, query)) ?? []
+  const visible = shops?.filter((shop) => matchesSearch(`${shop.name} ${shop.city} ${shop.headline}`, query)
+    && (filter !== 'custom' || shop.acceptsCustom) && (filter !== 'wholesale' || shop.wholesaleMin !== undefined)
+    && (filter !== 'favorites' || favorites.includes(shop.slug))) ?? []
+  const filters = [
+    ['', 'Todas'], ['custom', 'Diseño a medida'], ['wholesale', 'Mayoreo'], ...(favorites.length ? [['favorites', 'Mis favoritas']] : []),
+  ] as [typeof filter, string][]
 
   return <StorefrontLayout title="Tiendas de guayaberas">
     <div className="storefront-hero">
@@ -35,12 +43,16 @@ export function ShopsPage({ client }: { client: SupabaseClient }) {
         <label htmlFor="shops-search">Buscar por nombre o ciudad</label>
         <input id="shops-search" type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
       </div>}
+      {shops && shops.length > 0 && <div className="preview-actions" role="group" aria-label="Filtrar tiendas">
+        {filters.map(([value, label]) => <button key={value} type="button" className="button button-secondary" aria-pressed={filter === value}
+          onClick={() => setFilter(value)}>{label}</button>)}
+      </div>}
     </div>
     {!shops ? <LoadingData title="Tiendas" failed={failed} retry={() => setAttempt((value) => value + 1)} />
       : visible.length === 0 ? <section className="card">
         <EmptyState
-          message={shops.length ? 'Ninguna tienda coincide con esa búsqueda.' : 'Todavía no hay tiendas con catálogo publicado.'}
-          action={shops.length ? { label: 'Limpiar búsqueda', variant: 'secondary', onClick: () => setQuery('') } : undefined}
+          message={shops.length ? 'Ninguna tienda coincide.' : 'Todavía no hay tiendas con catálogo publicado.'}
+          action={shops.length ? { label: 'Ver todas', variant: 'secondary', onClick: () => { setQuery(''); setFilter('') } } : undefined}
         />
       </section>
       : <ul className="shop-grid">
@@ -54,6 +66,11 @@ export function ShopsPage({ client }: { client: SupabaseClient }) {
               <span className="shop-card-place"><Icon name="pin" />{shop.city}</span>
               {shop.headline && <span>{shop.headline}</span>}
               <span className="meta">{shop.kind === 'maker' ? 'Taller que confecciona' : 'Tienda'} · {shop.productCount} {shop.productCount === 1 ? 'prenda' : 'prendas'}</span>
+              {(shop.acceptsCustom || shop.wholesaleMin !== undefined || shop.rating !== undefined) && <span className="shop-card-tags">
+                {shop.rating !== undefined && <span className="tag">{shop.rating} de 5</span>}
+                {shop.acceptsCustom && <span className="tag">A medida</span>}
+                {shop.wholesaleMin !== undefined && <span className="tag">Mayoreo</span>}
+              </span>}
             </span>
           </Link>
         </li>)}

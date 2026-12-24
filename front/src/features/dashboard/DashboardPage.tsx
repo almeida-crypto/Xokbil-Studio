@@ -45,7 +45,7 @@ export async function loadPendingSummary(
   const monthStart = `${today.slice(0, 7)}-01`
 
   const snapshot = await loadDashboardSnapshot(api, workshopId, role, today, monthStart, signal)
-  const { orders, settings, openQuoteRows, finishedRows, fabricsRows, threadsRows, hasPriceList, completedSalesTodayRows, monthExpensesCount, catalogPublished } = snapshot
+  const { orders, settings, openQuoteRows, finishedRows, fabricsRows, threadsRows, hasPriceList, completedSalesTodayRows, monthExpensesCount, catalogPublished, openRequests } = snapshot
 
   const openQuoteList = openQuoteRows.filter((row) => quoteStatus('open', String(row.valid_until)) === 'open')
   const expiringQuotes = openQuoteList.filter((row) => {
@@ -82,6 +82,9 @@ export async function loadPendingSummary(
       to: '/ventas',
       tone: 'info',
     })
+  }
+  if (openRequests > 0) {
+    allTasks.push({ id: 'client-requests', label: 'Solicitudes de clientes por atender', count: openRequests, to: '/solicitudes', tone: 'warning' })
   }
   if (readyUndelivered > 0) {
     allTasks.push({

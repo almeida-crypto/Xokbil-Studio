@@ -28,6 +28,11 @@ erDiagram
     fabrics ||--o{ order_garments : "tela"
     threads |o--o{ order_garments : "hilo"
     embroidery_designs |o--o{ order_garments : "bordado"
+    workshops ||--o| shop_profiles : "publica"
+    workshops ||--o{ shop_requests : "recibe"
+    finished_garments |o--o{ shop_requests : "apartado"
+    orders |o--o{ shop_requests : "resulta en"
+    workshops ||--o{ client_favorites : "favorita"
     workshops ||--o{ workshop_invites : "invita"
     workshops ||--o| workshop_settings : "configura"
     workshops ||--o| price_lists : "tarifas"
@@ -234,6 +239,18 @@ Los importes se guardan en **centavos** (`integer`) para evitar errores de redon
 | `production_orders` | Etapa del pedido en el taller. | Una orden por pedido. Etapas: `pending`, `cutting`, `embroidery`, `assembly`, `ready`, `delivered`. |
 | `technical_sheets` | Ficha técnica con la especificación aprobada. | `snapshot` conserva la prenda tal como se aprobó. Revisión única por pedido. |
 
+### Catálogo público y clientes
+
+| Tabla | Para qué sirve | Reglas |
+| --- | --- | --- |
+| `finished_garment_costs` | Costo de la prenda comprada para revender. | Separado de la prenda para que solo lo lea Administración. |
+| `shop_profiles` | Datos públicos de la tienda, solicitudes que recibe y datos para el anticipo. | Los datos del anticipo no son públicos: solo los recibe el cliente que ya aceptó un precio. |
+| `client_profiles` | Nombre, teléfono y medidas del cliente. | Solo los lee su dueño. |
+| `client_favorites` | Tiendas favoritas. | Solo las lee su dueño. |
+| `shop_requests` | Diseños a medida, apartados y mayoreo. | El negocio (Administración y Mostrador) no ve los borradores. Guarda los nombres y colores del momento del envío. |
+
+`workshops.kind` indica si el negocio confecciona (`maker`) o revende (`reseller`). El bucket `products` es público (fotos del catálogo) y `receipts` es privado (comprobantes, enlaces de 5 minutos).
+
 ### Esquema privado
 
 `workshop_private` no se expone a la API. Contiene las funciones internas y `order_requests`, que guarda la solicitud original de cada pedido confirmado para reconocer un reintento sin duplicar el pedido.
@@ -306,6 +323,8 @@ Los errores de negocio llegan en español y la página los muestra tal cual, por
 | `20261201231752_workshop_quotes_finished_garments.sql` | Lista de precios, cotizaciones, prendas terminadas y sus movimientos. |
 | `20261202232119_workshop_counter_sales_purchases_reports.sql` | Ventas de mostrador, proveedores, compras, gastos, preferencias y reportes. |
 | `20261203060504_workshop_access_invites.sql` | Registro de talleres (máximo 3 por cuenta) e invitaciones del equipo. |
+| `20261224010000_business_types_public_catalog.sql` | Negocios que revenden, fotos de producto y catálogo público. |
+| `20261224020000_client_accounts_requests.sql` | Cuentas de cliente, solicitudes, apartados, comprobantes, mayoreo y calificaciones. |
 
 La referencia completa de funciones está en [contrato-api.md](contrato-api.md).
 
@@ -325,5 +344,7 @@ Los archivos de `back/tests/sql/` se ejecutan en SQL Editor. Cada uno crea cuent
 | `supabase-cotizaciones.sql` | Cotizaciones, lista de precios y prendas terminadas. |
 | `supabase-fase4.sql` | Ventas de mostrador, compras, gastos, preferencias y reportes. |
 | `supabase-acceso.sql` | Registro de talleres, límite de 3 e invitaciones. |
+| `supabase-negocios-catalogo.sql` | Tipos de negocio, publicación del catálogo, fotos y qué puede leer alguien sin cuenta. |
+| `supabase-clientes-solicitudes.sql` | Privacidad del cliente, envío sin duplicar, cotización, apartado y liberación de piezas, comprobantes, mayoreo, calificación y eliminación de cuenta. |
 
 Las primeras pruebas pasaron el 30 de noviembre de 2026. El recorrido con las tres cuentas del equipo en la web se hizo el 28 de noviembre de 2026.

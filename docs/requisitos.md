@@ -10,6 +10,12 @@ Este documento describe los casos de uso implementados en **Xokbil Studio**. Tod
 | `counter` | Mostrador | Atención en tienda: punto de venta, ventas de mostrador, pedidos a medida, abonos, cotizaciones, clientes, cuentas por cobrar y consulta de productos/etiquetas. |
 | `production` | Producción | Operación de taller: tablero de producción, fichas técnicas, descarga de `.DST`, consulta de materiales/bordados y entrada de prendas terminadas desde producción. |
 
+## Tipos de negocio y clientes
+
+- **Taller que confecciona** (`maker`): usa todas las secciones.
+- **Tienda que revende** (`reseller`): compra guayaberas hechas y las vende en su local. Ve ventas, productos, compras, clientes, catálogo, solicitudes y reportes; no ve pedidos a medida, producción, materiales ni bordados.
+- **Cliente**: cualquier persona. Consulta tiendas y diseña sin cuenta; solo necesita una para guardar o enviar. No pertenece a ningún negocio.
+
 ---
 
 ## Casos de uso
@@ -24,7 +30,7 @@ Este documento describe los casos de uso implementados en **Xokbil Studio**. Tod
   4. Al pulsar **Salir**, cierra la sesión en Supabase Auth y regresa a la pantalla de acceso.
 - **Reglas:**
   - Las cuentas sin membresía en `workshop_members` no acceden a ninguna sección ni tabla del taller.
-  - Los clientes anónimos no tienen permisos de lectura ni escritura en el esquema `public`.
+  - Sin cuenta no se lee ninguna tabla. Lo único público son tres funciones que devuelven las tiendas publicadas, su catálogo y sus materiales para diseñar (CU-23).
 
 ### CU-02 · Consulta de acceso y cambio de contraseña
 - **Actor:** Usuario autenticado.
@@ -266,3 +272,46 @@ Este documento describe los casos de uso implementados en **Xokbil Studio**. Tod
 - **Reglas:**
   - Solo `admin` puede leer `workshop_invites`, generar códigos o revocarlos; `counter`, `production` y usuarios de otros talleres no tienen acceso.
   - Una invitación usada, vencida o revocada no puede reutilizarse; una invitación ya usada no puede revocarse.
+
+### CU-22 · Negocios que revenden
+- **Actor:** Administrador de una tienda. **Rol:** `admin`.
+- **Flujo principal:**
+  1. Al registrar el negocio elige **Hago guayaberas** o **Vendo guayaberas ya hechas**.
+  2. Como tienda, da de alta prendas con su precio y las surte con **Compras** a proveedores.
+  3. Vende en el punto de venta, publica su catálogo y consulta la ganancia en **Reportes**.
+- **Reglas:** el tipo de negocio limita el menú y también las funciones de la base de datos.
+
+### CU-23 · Catálogo público de la tienda
+- **Actor:** Administrador (publica) y cualquier persona (consulta).
+- **Flujo principal:**
+  1. En **Mi catálogo** (`/catalogo`) captura ciudad, WhatsApp, dirección y horario, sube fotos y elige qué prendas mostrar.
+  2. Al publicar obtiene un enlace (`/tienda/<nombre>`) para compartir. La tienda aparece en `/tiendas`.
+- **Reglas:** nunca se publican costos, existencias exactas ni datos de clientes. La página solo dice si la talla está disponible.
+
+### CU-24 · Diseñar, apartar o pedir por mayoreo
+- **Actor:** Cliente.
+- **Flujo principal:**
+  1. En la tienda elige **Diseñar a mi medida** (`/tienda/<nombre>/disenar`), **Apartar** una prenda o **Mayoreo** (`/tienda/<nombre>/mayoreo`).
+  2. Al enviar, entra o crea su cuenta sin perder lo elegido y deja nombre y teléfono. Un diseño también se puede guardar sin enviar.
+  3. En **Mis guayaberas** (`/mis-guayaberas`) recibe precio, anticipo y fecha, y acepta o cancela.
+  4. Si hay anticipo, transfiere con los datos de la tienda y sube su comprobante (imagen o PDF, máximo 5 MB).
+  5. Sigue la etapa de su pedido y, al recibirlo, califica a la tienda de 1 a 5.
+- **Reglas:**
+  - La tienda confirma precio y fecha **antes** de pedir dinero. Xokbil Studio no cobra ni guarda pagos.
+  - Al aceptar un apartado, las piezas se descuentan de la existencia; vuelven si se cancela o rechaza.
+  - Los borradores solo los ve el cliente.
+  - El cliente puede eliminar su cuenta si no tiene pedidos en curso.
+
+### CU-25 · Atender solicitudes de clientes
+- **Actor:** Administración o Mostrador. **Rol:** `admin`, `counter`.
+- **Flujo principal:**
+  1. En **Mi catálogo** activa qué recibe: diseños a medida (solo talleres), apartados y mayoreo con su mínimo, y los datos para el anticipo.
+  2. En **Solicitudes** (`/solicitudes`) responde con precio, anticipo, fecha y nota, o rechaza con un motivo.
+  3. Revisa el comprobante, confirma que el dinero llegó a su cuenta y marca **Recibí el anticipo**.
+  4. Un diseño a medida crea el cliente y el pedido `TK-…` con su anticipo. Un apartado o mayoreo se cierra con **Entregar**, que registra la venta `V-…`.
+- **Reglas:** una captura no garantiza el pago; la app lo recuerda antes de confirmar.
+
+### CU-26 · Instalar la app
+- **Actor:** Cualquier persona.
+- **Flujo principal:** desde Chrome o Edge usa **Instalar app** en el pie de las tiendas o en **Mi cuenta**. En iPhone: **Compartir → Agregar a inicio**. En Android también habrá versión de Google Play ([guía](android.md)).
+- **Reglas:** sin conexión la app abre y avisa; los datos nuevos y los cambios requieren internet.

@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Order } from '../front/src/domain/orders'
 import type { WorkshopRole } from './auth'
+import { countOpenShopRequests } from './clients'
 import { loadProduction, loadSales } from './orders'
 import { loadWorkshopSettings, type WorkshopSettings } from './settings'
 import { loadShopProfile } from './shops'
@@ -107,6 +108,8 @@ export type DashboardSnapshot = {
   completedSalesTodayRows: { folio: string; total_cents: number; created_at: string }[]
   monthExpensesCount: number
   catalogPublished: boolean
+  /** Solicitudes de clientes que esperan respuesta o revisión de comprobante. */
+  openRequests: number
 }
 
 /** Carga en paralelo el resumen operativo de Inicio respetando las políticas de cada rol. */
@@ -121,7 +124,7 @@ export async function loadDashboardSnapshot(
   const canSell = role === 'admin' || role === 'counter'
   const isAdmin = role === 'admin'
 
-  const [orders, settings, openQuoteRows, finishedRows, fabricsRows, threadsRows, hasPriceList, completedSalesTodayRows, monthExpensesCount, catalogPublished] = await Promise.all([
+  const [orders, settings, openQuoteRows, finishedRows, fabricsRows, threadsRows, hasPriceList, completedSalesTodayRows, monthExpensesCount, catalogPublished, openRequests] = await Promise.all([
     (canSell ? loadSales : loadProduction)(client, workshopId, signal),
     loadWorkshopSettings(client, workshopId, signal),
     canSell
@@ -184,6 +187,7 @@ export async function loadDashboardSnapshot(
       : Promise.resolve(-1),
     // Si no se puede consultar, se asume publicado para no mostrar un pendiente falso.
     loadShopProfile(client, workshopId, signal).then(({ profile }) => profile?.published ?? false).catch(() => true),
+    canSell ? countOpenShopRequests(client, workshopId, signal).catch(() => 0) : Promise.resolve(0),
   ])
 
   return {
@@ -197,5 +201,6 @@ export async function loadDashboardSnapshot(
     completedSalesTodayRows,
     monthExpensesCount,
     catalogPublished,
+    openRequests,
   }
 }

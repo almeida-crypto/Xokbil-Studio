@@ -14,6 +14,10 @@ const CustomersPage = lazy(() => import('../features/customers/CustomersPage').t
 const InventoryPage = lazy(() => import('../features/inventory/InventoryPage').then((m) => ({ default: m.InventoryPage })))
 const CatalogPage = lazy(() => import('../features/catalog/CatalogPage').then((m) => ({ default: m.CatalogPage })))
 const ShopsPage = lazy(() => import('../features/storefront/ShopsPage').then((m) => ({ default: m.ShopsPage })))
+const DesignerPage = lazy(() => import('../features/storefront/DesignerPage').then((m) => ({ default: m.DesignerPage })))
+const WholesalePage = lazy(() => import('../features/storefront/WholesalePage').then((m) => ({ default: m.WholesalePage })))
+const ClientHomePage = lazy(() => import('../features/storefront/ClientHomePage').then((m) => ({ default: m.ClientHomePage })))
+const ShopRequestsPage = lazy(() => import('../features/requests/ShopRequestsPage').then((m) => ({ default: m.ShopRequestsPage })))
 const ShopPage = lazy(() => import('../features/storefront/ShopPage').then((m) => ({ default: m.ShopPage })))
 const ConfiguratorPage = lazy(() => import('../features/orders/OrderPages').then((m) => ({ default: m.ConfiguratorPage })))
 const OrderPage = lazy(() => import('../features/orders/OrderPages').then((m) => ({ default: m.OrderPage })))
@@ -69,7 +73,8 @@ function WorkshopRoutes({ client, membership, controls }: {
       <Route path="/cotizaciones/:folio" element={guard('/pedidos', 'Cotización', <QuoteDetailPage {...data} workshopName={membership.name} />)} />
       <Route path="/produccion" element={guard('/produccion', 'Producción', <ProductionPage {...data} canSell={canSell} />)} />
       <Route path="/fichas/:id" element={kind === 'maker' ? lazyPage('Ficha técnica de producción', <OrderPage {...data} canSell={canSell} sheet />) : notUsed} />
-      <Route path="/catalogo" element={guard('/catalogo', 'Mi catálogo', <CatalogPage {...data} workshopName={membership.name} />)} />
+      <Route path="/solicitudes" element={guard('/solicitudes', 'Solicitudes de clientes', <ShopRequestsPage {...data} />)} />
+      <Route path="/catalogo" element={guard('/catalogo', 'Mi catálogo', <CatalogPage {...data} business={kind} workshopName={membership.name} />)} />
       <Route path="/compras" element={guard('/compras', 'Compras', <PurchasesPage {...data} business={kind} />)} />
       <Route path="/proveedores" element={guard('/proveedores', 'Proveedores', <SuppliersPage {...data} />)} />
       <Route path="/gastos" element={guard('/gastos', 'Gastos', <ExpensesPage {...data} />)} />
@@ -98,6 +103,9 @@ export function App({ initialAuthCallback }: { initialAuthCallback?: AuthCallbac
   return <Routes>
     <Route path="/tiendas" element={publicPage(<ShopsPage client={client} />)} />
     <Route path="/tienda/:slug" element={publicPage(<ShopPage client={client} />)} />
+    <Route path="/tienda/:slug/disenar" element={publicPage(<DesignerPage client={client} />)} />
+    <Route path="/tienda/:slug/mayoreo" element={publicPage(<WholesalePage client={client} />)} />
+    <Route path="/mis-guayaberas" element={publicPage(<ClientHomePage client={client} />)} />
     <Route path="*" element={<WorkshopAccess client={client} initialAuthCallback={initialAuthCallback}>{(membership, userId, controls) =>
       <WorkshopRoutes key={`${userId}:${membership.id}`} client={client} membership={membership} controls={controls} />
     }</WorkshopAccess>} />

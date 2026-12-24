@@ -33,6 +33,7 @@ const routeAccess: Record<string, readonly WorkshopRole[]> = {
   '/produccion': ['admin', 'production'],
   '/inventario': ['admin', 'counter', 'production'],
   '/clientes': ['admin', 'counter'],
+  '/solicitudes': ['admin', 'counter'],
   '/catalogo': ['admin'],
   '/compras': ['admin'],
   '/proveedores': ['admin'],
@@ -87,6 +88,14 @@ export const navGroups: readonly NavGroup[] = [
       { to: '/inventario?tab=ajustes', label: 'Ajustes de stock', icon: 'list', roles: ['admin', 'counter', 'production'] },
       { to: '/inventario?tab=etiquetas', label: 'Etiquetas', icon: 'barcode', roles: ['admin', 'counter', 'production'] },
     ],
+  },
+  {
+    id: 'solicitudes',
+    label: 'Solicitudes',
+    shortLabel: 'Solicit.',
+    icon: 'heart',
+    to: '/solicitudes',
+    roles: ['admin', 'counter'],
   },
   {
     id: 'catalogo',

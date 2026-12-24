@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { loadPublicShop } from '../../../../apis/shops'
 import { garments, sizes } from '../../domain/orders'
@@ -10,6 +10,8 @@ import { EmptyState } from '../../ui/EmptyState'
 import { LoadingData } from '../../ui/LoadingData'
 import { ProductVisual } from '../../ui/ProductVisual'
 import { Icon } from '../../ui/visuals'
+import { FavoriteButton } from './FavoriteButton'
+import { SendRequestDrawer } from './SendRequestDrawer'
 import { StorefrontLayout } from './StorefrontLayout'
 
 function priceText(model: CatalogModel) {
@@ -17,9 +19,12 @@ function priceText(model: CatalogModel) {
     : `${money.format(model.fromCents / 100)} – ${money.format(model.toCents / 100)}`
 }
 
+type Reserve = { itemId: string; quantity: number; summary: string }
+
 const visual = ({ cover }: CatalogModel) => ({ ...cover, fabricColorHex: cover.colorHex })
 
-function ModelDetail({ model, shop }: { model: CatalogModel; shop: PublicShop }) {
+function ModelDetail({ model, shop, onReserve }: { model: CatalogModel; shop: PublicShop; onReserve: (reserve: Reserve) => void }) {
+  const [quantity, setQuantity] = useState('1')
   const [productId, setProductId] = useState((model.sizes.find((entry) => entry.available) ?? model.sizes[0]).productId)
   const chosen = model.sizes.find((entry) => entry.productId === productId) ?? model.sizes[0]
   const { cover } = model
@@ -43,8 +48,18 @@ function ModelDetail({ model, shop }: { model: CatalogModel; shop: PublicShop })
       <div><dt>Corte</dt><dd>Cuello {cover.collar.toLocaleLowerCase('es-MX')} · Manga {cover.sleeve.toLocaleLowerCase('es-MX')}</dd></div>
       {(cover.designName || cover.embroideryNote) && <div><dt>Bordado</dt><dd>{[cover.designName, cover.embroideryNote].filter(Boolean).join(' · ')}</dd></div>}
     </dl>
+    {shop.acceptsReserve && chosen.available && <div className="reserve-row">
+      <div className="field">
+        <label htmlFor="reserve-quantity">Piezas</label>
+        <input id="reserve-quantity" type="number" inputMode="numeric" min={1} max={99} value={quantity} onChange={(event) => setQuantity(event.target.value)} />
+      </div>
+      <button type="button" className="button" disabled={!/^[1-9]\d?$/.test(quantity)} onClick={() => onReserve({
+        itemId: chosen.productId, quantity: Number(quantity),
+        summary: `${model.name}, talla ${chosen.size}, ${quantity} ${quantity === '1' ? 'pieza' : 'piezas'} a ${money.format(chosen.unitPriceCents / 100)} cada una.`,
+      })}><Icon name="tag" />Apartar</button>
+    </div>}
     {shop.whatsapp
-      ? <a className="button" href={shopWhatsAppUrl(shop.whatsapp, message)} target="_blank" rel="noopener noreferrer">
+      ? <a className={shop.acceptsReserve && chosen.available ? 'button button-secondary' : 'button'} href={shopWhatsAppUrl(shop.whatsapp, message)} target="_blank" rel="noopener noreferrer">
         <Icon name="share" />Preguntar por WhatsApp
       </a>
       : <p className="hint">Esta tienda atiende en su local{shop.address ? `: ${shop.address}` : ''}.</p>}
@@ -61,6 +76,7 @@ export function ShopPage({ client }: { client: SupabaseClient }) {
   const [size, setSize] = useState('')
   const [onlyAvailable, setOnlyAvailable] = useState(false)
   const [openKey, setOpenKey] = useState('')
+  const [reserve, setReserve] = useState<Reserve & { requestId: string }>()
 
   useEffect(() => {
     const request = new AbortController()
@@ -94,17 +110,24 @@ export function ShopPage({ client }: { client: SupabaseClient }) {
 
   return <StorefrontLayout title={shop.name}>
     <div className="storefront-hero">
+      <Link className="text-link storefront-back" to="/tiendas">Todas las tiendas</Link>
       <p className="meta">{shop.kind === 'maker' ? 'Taller que confecciona' : 'Tienda de guayaberas'}</p>
       <h1 tabIndex={-1}>{shop.name}</h1>
       {shop.headline && <p>{shop.headline}</p>}
       <ul className="shop-facts">
         <li><Icon name="pin" />{[shop.address, shop.city].filter(Boolean).join(', ')}</li>
         {shop.hours && <li><Icon name="calendar" />{shop.hours}</li>}
+        {shop.rating !== undefined && <li><Icon name="star" />{shop.rating} de 5 ({shop.ratingCount} {shop.ratingCount === 1 ? 'opinión' : 'opiniones'})</li>}
       </ul>
+      <div className="preview-actions">
+      {shop.acceptsCustom && <Link className="button" to={`/tienda/${encodeURIComponent(slug)}/disenar`}><Icon name="sew" />Diseñar a mi medida</Link>}
+      {shop.wholesaleMin !== undefined && <Link className="button button-secondary" to={`/tienda/${encodeURIComponent(slug)}/mayoreo`}><Icon name="box" />Mayoreo desde {shop.wholesaleMin} piezas</Link>}
       {shop.whatsapp && <a className="button button-secondary" target="_blank" rel="noopener noreferrer"
         href={shopWhatsAppUrl(shop.whatsapp, `Hola, ${shop.name}. Vi su catálogo en Xokbil Studio y quiero hacer una pregunta.`)}>
         <Icon name="share" />Escribir por WhatsApp
       </a>}
+      <FavoriteButton client={client} slug={slug} />
+      </div>
     </div>
 
     {models.length > 0 && <div className="card storefront-filters" role="search" aria-label="Filtrar catálogo">
@@ -151,7 +174,10 @@ export function ShopPage({ client }: { client: SupabaseClient }) {
     </section>}
 
     <Drawer open={Boolean(open)} title={open?.name ?? 'Prenda'} subtitle={shop.name} onClose={() => setOpenKey('')}>
-      {open && <ModelDetail key={open.key} model={open} shop={shop} />}
+      {open && <ModelDetail key={open.key} model={open} shop={shop} onReserve={(value) => { setOpenKey(''); setReserve({ ...value, requestId: crypto.randomUUID() }) }} />}
     </Drawer>
+    {reserve && <SendRequestDrawer client={client} slug={slug} shopName={shop.name} title="Apartar prenda" requestId={reserve.requestId}
+      content={{ kind: 'reserve', itemId: reserve.itemId, quantity: reserve.quantity }} summary={reserve.summary}
+      onDone={() => undefined} onClose={() => setReserve(undefined)} />}
   </StorefrontLayout>
 }

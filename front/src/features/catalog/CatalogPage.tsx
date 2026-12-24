@@ -1,9 +1,12 @@
 import { useCallback, useState, type FormEvent } from 'react'
 import { businessError, useWorkshopData, type DataProps } from '../../../../apis/errors'
 import { loadFinishedGarments } from '../../../../apis/finishedGarments'
-import { loadShopProfile, saveProduct, saveShopProfile } from '../../../../apis/shops'
+import { loadShopProfile, saveProduct, saveShopProfile, saveShopRequestSettings } from '../../../../apis/shops'
 import type { FinishedGarment } from '../../domain/finishedGarments'
-import { emptyShopProfile, parseShopProfile, productFromGarment, shopUrl, type ShopProfile } from '../../domain/shops'
+import {
+  emptyShopProfile, parseShopProfile, parseWholesaleMin, productFromGarment, shopUrl,
+  type BusinessKind, type ShopProfile, type ShopRequestSettings,
+} from '../../domain/shops'
 import { money } from '../../lib/format'
 import { DataTable, type DataTableColumn } from '../../ui/DataTable'
 import { EmptyState } from '../../ui/EmptyState'
@@ -13,14 +16,68 @@ import { ProductVisual } from '../../ui/ProductVisual'
 import { Icon } from '../../ui/visuals'
 
 async function loadCatalog(client: DataProps['client'], workshop: string, signal: AbortSignal) {
-  const [{ slug, profile }, items] = await Promise.all([
+  const [{ slug, profile, requests }, items] = await Promise.all([
     loadShopProfile(client, workshop, signal), loadFinishedGarments(client, workshop, signal),
   ])
-  return { slug, profile: profile ?? emptyShopProfile, items }
+  return { slug, profile: profile ?? emptyShopProfile, hasProfile: profile !== null, requests, items }
+}
+
+/** Solicitudes que la tienda acepta y a dónde se transfiere el anticipo. */
+function RequestSettingsForm({ initial, business, ready, save }: {
+  initial: ShopRequestSettings; business: BusinessKind; ready: boolean; save: (settings: ShopRequestSettings) => Promise<void>
+}) {
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (saving) return
+    const form = new FormData(event.currentTarget)
+    const minimum = parseWholesaleMin(String(form.get('wholesaleMin') ?? ''))
+    setNotice('')
+    if ('message' in minimum) { setError(minimum.message); return }
+    setError('')
+    setSaving(true)
+    try {
+      await save({
+        acceptsCustom: form.get('custom') === 'on', acceptsReserve: form.get('reserve') === 'on',
+        wholesaleMin: minimum.value ?? undefined, paymentInfo: String(form.get('paymentInfo') ?? '').trim(),
+      })
+      setNotice('Solicitudes actualizadas.')
+    } catch (failure) {
+      setError(businessError(failure) ?? 'No pudimos guardar las solicitudes. Intenta de nuevo.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return <form className="card workflow-card" onSubmit={(event) => void submit(event)} noValidate style={{ maxWidth: '52rem', marginBottom: 20 }}>
+    <h2>Solicitudes de clientes</h2>
+    <p className="meta">{ready ? 'Tú confirmas precio y fecha antes de que el cliente te envíe un anticipo.' : 'Guarda primero los datos de tu tienda.'}</p>
+    <fieldset className="plain-fieldset" disabled={!ready || saving}>
+      {business === 'maker' && <label className="check-field"><input type="checkbox" name="custom" defaultChecked={initial.acceptsCustom} />Recibir diseños a medida</label>}
+      <label className="check-field"><input type="checkbox" name="reserve" defaultChecked={initial.acceptsReserve} />Apartar prendas de mi catálogo</label>
+      <div className="field">
+        <label htmlFor="sr-wholesale">Mayoreo desde (piezas)</label>
+        <input id="sr-wholesale" name="wholesaleMin" inputMode="numeric" maxLength={3} defaultValue={initial.wholesaleMin ?? ''} aria-describedby="sr-wholesale-hint" />
+        <span id="sr-wholesale-hint" className="meta">Déjalo vacío si no vendes por mayoreo.</span>
+      </div>
+      <div className="field">
+        <label htmlFor="sr-payment">Datos para recibir el anticipo</label>
+        <textarea id="sr-payment" name="paymentInfo" rows={3} maxLength={300} defaultValue={initial.paymentInfo} aria-describedby="sr-payment-hint"
+          placeholder="Ej. Banco, CLABE y nombre del titular" />
+        <span id="sr-payment-hint" className="meta">Solo los ve el cliente que ya aceptó tu precio.</span>
+      </div>
+    </fieldset>
+    {error && <p className="field-error" role="alert">{error}</p>}
+    {notice && <p className="meta" role="status">{notice}</p>}
+    <div className="form-actions"><button type="submit" className="button" disabled={!ready || saving}>{saving ? 'Guardando…' : 'Guardar solicitudes'}</button></div>
+  </form>
 }
 
 /** «Mi catálogo»: datos públicos del negocio, enlace para compartir y prendas que se muestran. */
-export function CatalogPage({ client, workshop, workshopName }: DataProps & { workshopName: string }) {
+export function CatalogPage({ client, workshop, business, workshopName }: DataProps & { business: BusinessKind; workshopName: string }) {
   const { data, setData, failed, retry } = useWorkshopData(client, workshop, useCallback(loadCatalog, []))
   const [saving, setSaving] = useState(false)
   const [savingItem, setSavingItem] = useState('')
@@ -49,7 +106,7 @@ export function CatalogPage({ client, workshop, workshopName }: DataProps & { wo
     setSaving(true)
     try {
       await saveShopProfile(client, workshop, parsed)
-      setData((current) => current && { ...current, profile: parsed })
+      setData((current) => current && { ...current, profile: parsed, hasProfile: true })
       setNotice(parsed.published ? 'Tu catálogo está publicado.' : 'Datos guardados. Tu catálogo no está publicado.')
     } catch (failure) {
       setError(businessError(failure) ?? 'No pudimos guardar los datos de tu tienda. Intenta de nuevo.')
@@ -155,6 +212,11 @@ export function CatalogPage({ client, workshop, workshopName }: DataProps & { wo
         <button type="submit" className="button" disabled={saving}>{saving ? 'Guardando…' : 'Guardar'}</button>
       </div>
     </form>
+
+    <RequestSettingsForm initial={data.requests} business={business} ready={data.hasProfile} save={async (settings) => {
+      await saveShopRequestSettings(client, workshop, settings)
+      setData((current) => current && { ...current, requests: settings })
+    }} />
 
     <section className="data-surface" aria-labelledby="catalog-items-title">
       <div className="section-heading section-heading-padded">

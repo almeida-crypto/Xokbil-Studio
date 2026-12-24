@@ -148,6 +148,16 @@ export function parseShopProfile(input: ShopProfile): ShopProfile | { field: key
   return profile
 }
 
+/** Solicitudes que recibe la tienda y datos para el anticipo. */
+export type ShopRequestSettings = { acceptsCustom: boolean; acceptsReserve: boolean; wholesaleMin?: number; paymentInfo: string }
+
+export function parseWholesaleMin(text: string): { value: number | null } | { message: string } {
+  const clean = text.trim()
+  if (!clean) return { value: null }
+  const value = Number(clean)
+  return /^\d+$/.test(clean) && value >= 2 && value <= 500 ? { value } : { message: 'El mínimo de mayoreo va de 2 a 500 piezas.' }
+}
+
 export type PublicShopSummary = {
   slug: string
   name: string
@@ -156,6 +166,12 @@ export type PublicShopSummary = {
   city: string
   productCount: number
   photoUrl?: string
+  /** Recibe diseños a medida. */
+  acceptsCustom: boolean
+  /** Piezas mínimas por mayoreo; falta si no vende por mayoreo. */
+  wholesaleMin?: number
+  /** Promedio de calificaciones de clientes que ya recibieron su pedido. */
+  rating?: number
 }
 
 export type PublicProduct = {
@@ -180,6 +196,8 @@ export type PublicShop = Omit<PublicShopSummary, 'productCount' | 'photoUrl'> & 
   address: string
   hours: string
   whatsapp?: string
+  acceptsReserve: boolean
+  ratingCount: number
   products: PublicProduct[]
 }
 

@@ -213,7 +213,7 @@
       <div class="container">
         <article>
           <h1>Aviso de privacidad</h1>
-          <p class="updated">Última actualización: 3 de diciembre de 2026</p>
+          <p class="updated">Última actualización: 23 de diciembre de 2026</p>
 
           <h2>1. Responsable</h2>
           <p>
@@ -232,19 +232,24 @@
               pagos, inventario de materiales y prendas terminadas, compras, gastos y avance de producción que
               registra el propio taller.
             </li>
+            <li>
+              <strong>Si compras como cliente:</strong> nombre, teléfono, medidas que decidas dar, diseños, solicitudes,
+              tiendas favoritas, comprobantes de anticipo que subas y calificaciones.
+            </li>
           </ul>
 
           <h2>3. Para qué se usan</h2>
           <ul>
             <li>Autenticar tu cuenta, validar tu membresía y aplicar los permisos de tu rol en el taller.</li>
             <li>Operar el flujo diario del taller (pedidos, bordado, producción, ventas, inventario y reportes).</li>
+            <li>Enviar tus solicitudes a la tienda que elijas, darles seguimiento y mostrar la calificación promedio de cada tienda.</li>
             <li>Enviar códigos de verificación de correo y recuperación de contraseña, así como proteger la seguridad de las sesiones.</li>
             <li>No mostramos publicidad de terceros ni vendemos o cedemos tus datos ni los de tus clientes.</li>
           </ul>
 
           <h2>4. Dónde se guardan</h2>
           <ul>
-            <li><strong>Supabase:</strong> base de datos PostgreSQL, autenticación y archivos de bordado, con aislamiento por taller mediante Row Level Security (RLS).</li>
+            <li><strong>Supabase:</strong> base de datos PostgreSQL, autenticación, archivos de bordado, fotos de producto y comprobantes, con aislamiento por taller mediante Row Level Security (RLS).</li>
             <li><strong>Vercel y Netlify:</strong> publicación y entrega segura de la interfaz web.</li>
             <li><strong>Brevo:</strong> envío de correos transaccionales de verificación y recuperación de cuenta.</li>
             <li><strong>Google:</strong> inicio de sesión con Google, solo si lo eliges, y la tipografía de la página de presentación (Google Fonts), que recibe la dirección IP del navegador al cargarla.</li>
@@ -256,12 +261,28 @@
             acuerdo con su rol asignado (<strong>Administración</strong>, <strong>Mostrador</strong> o
             <strong>Producción</strong>). Las reglas de acceso se aplican directamente en la base de datos.
           </p>
+          <p>
+            Como cliente, una tienda recibe tu nombre, teléfono, diseño, mensaje y comprobante <strong>solo cuando le
+            envías una solicitud</strong>. Tus medidas solo se comparten si las agregas al mensaje; tus borradores y
+            favoritas, nunca. Los pagos se hacen
+            directamente con la tienda: Xokbil Studio no los recibe ni guarda datos bancarios tuyos.
+          </p>
+          <p>
+            Si un negocio publica su catálogo, cualquier persona puede ver los datos de contacto y las prendas que
+            decidió publicar.
+          </p>
 
           <h2>6. Derechos ARCO y contacto</h2>
           <p>
             Puedes ejercer tus derechos de <strong>acceso, rectificación, cancelación y oposición (ARCO)</strong>, así
             como solicitar la baja de tu cuenta o la aclaración sobre el tratamiento de tus datos, escribiendo al
             correo de contacto del taller:
+          </p>
+          <p id="eliminar-cuenta">
+            <strong>Eliminar tu cuenta de cliente:</strong> entra a <a href="/#/mis-guayaberas?vista=perfil">Mis
+            guayaberas → Mis datos → Eliminar mi cuenta</a>. Se borran tu perfil, medidas, diseños guardados, favoritas y
+            comprobantes. La tienda conserva el registro de lo entregado y, si te hizo un pedido a medida, tu contacto en
+            su directorio. Si tu cuenta pertenece a un negocio, pide la baja al correo de contacto.
           </p>
           <div class="contact-box" id="arco-contact">
             Correo de contacto pendiente de configurar por el equipo del taller.
@@ -270,8 +291,9 @@
           <h2>7. Cookies y almacenamiento local</h2>
           <p>
             Xokbil Studio no utiliza cookies de rastreo ni publicidad. Únicamente emplea el almacenamiento local del
-            navegador para mantener tu sesión activa, recordar tu preferencia de tema (claro, oscuro o sistema) y el
-            estado de los menús del taller.
+            navegador para mantener tu sesión activa, recordar tu preferencia de tema (claro, oscuro o sistema), el
+            estado de los menús del taller y el diseño que tienes a medias. También guarda los archivos de la interfaz
+            para abrir la app sin conexión, sin datos personales.
           </p>
 
           <h2>8. Cambios al aviso</h2>

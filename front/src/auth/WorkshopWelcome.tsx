@@ -1,5 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { Link } from 'react-router-dom'
 import { businessError } from '../../../apis/errors'
 import { acceptWorkshopInvite, createWorkshop } from '../../../apis/workshops'
 import {
@@ -154,6 +155,8 @@ export function WorkshopWelcome({
           {pending ? 'Verificando código…' : 'Unirme al taller'}
         </button>
       </form>}
+
+    <p className="welcome-client">¿Quieres comprar una guayabera? <Link className="text-link" to="/tiendas">Ver tiendas</Link></p>
 
     <div className="welcome-footer">
       {exitControl}

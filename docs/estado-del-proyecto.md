@@ -76,6 +76,7 @@ El 28 de noviembre también se recorrió el flujo completo en la web con las tre
 | 1 dic 2026 | Lectura de archivos `.DST`: dibujo del bordado, bloques de color, hilo por bloque en configurador y ficha, y diseño real a tamaño sobre la guayabera con acercamiento. |
 | 3 dic 2026 | PR #27: intro animado del emblema en punto de cruz, sección «Puntada por puntada» y «Hecho para Tekit». La publicación pasa a Vercel (https://xokbil-studio.vercel.app) porque el plan gratuito de Netlify pausó los despliegues al agotar sus créditos del mes. |
 | 23 dic 2026 | Se aprueba la ampliación del proyecto: negocios que revenden, catálogo público, cuentas de cliente, app Android y anticipos. Vite pasa a 6.4.6 por una alerta de seguridad que solo afectaba al servidor de desarrollo. |
+| 23 dic 2026 | Tiendas que revenden, catálogo público, cuentas de cliente, diseñador, apartados, mayoreo, anticipo con comprobante, calificaciones, app instalable y proyecto Android. |
 
 ## Pendiente importante: guayabera realista en 3D
 
@@ -104,7 +105,11 @@ El 28 de noviembre también se recorrió el flujo completo en la web con las tre
 3. **Cargar los archivos reales de bordado** (imagen y `.DST`) de cada diseño desde Inventario, por ejemplo las tiras Meridana y 301 y la estrella que compartió el taller de Tekit.
 4. **Metraje y costo** a partir del patronaje validado.
 5. **Contraseñas filtradas:** si el proyecto pasa al plan Pro de Supabase, activar **Prevent use of leaked passwords** en **Authentication → Sign In / Providers → Email**. El plan gratuito no lo permite.
-6. **Proteger `main`:** en GitHub, exigir que la revisión automática pase antes de fusionar un pull request.
+6. **Publicar en Google Play** siguiendo [android.md](android.md): firma, huella en `assetlinks.json` y prueba cerrada.
+7. **Correo de contacto** en el aviso de privacidad y los términos: Google Play lo exige.
+8. **Avisos al cliente y al negocio** (correo o notificación) cuando cambia una solicitud. Hoy se consultan dentro de la app.
+9. **Pago del anticipo en línea** (por ejemplo, Mercado Pago). Requiere un plan de hospedaje que permita uso comercial.
+10. **Proteger `main`:** en GitHub, exigir que la revisión automática pase antes de fusionar un pull request.
 
 ## Datos de prueba que se conservan
 

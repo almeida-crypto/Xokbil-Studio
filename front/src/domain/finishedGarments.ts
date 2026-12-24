@@ -1,9 +1,9 @@
 // Reglas puras del inventario de prendas terminadas y sus movimientos de existencia.
 import { parseCents } from './orders.ts'
 
-/** Movimientos que registra una persona. «Compra» solo lo genera el registro de compras. */
+/** Movimientos que registra una persona. Los demás los generan las compras y los apartados de clientes. */
 export type ManualMovementKind = 'Producción terminada' | 'Venta' | 'Ajuste' | 'Devolución'
-export type FinishedMovementKind = ManualMovementKind | 'Compra'
+export type FinishedMovementKind = ManualMovementKind | 'Compra' | 'Apartado' | 'Fin de apartado'
 
 export type FinishedGarment = {
   id: string

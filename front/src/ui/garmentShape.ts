@@ -128,6 +128,17 @@ export function stripRepeats(zoneLengthUnits: number, designLengthUnits: number)
   return Math.max(1, Math.min(20, Math.floor(zoneLengthUnits / designLengthUnits)))
 }
 
+export function isBackZone(zone: EmbroideryZone) {
+  return zone === 'back-yoke' || zone === 'back-center'
+}
+
+/** Cuántas veces cabe el bordado a lo largo de la zona. Sin medidas del DST, una vez. */
+export function autoRepeat(zone: EmbroideryZone, view: ZoneView, design?: { heightMm?: number }): string {
+  const area = zoneArea(zone, view, isBackZone(zone))?.[0]
+  if (!area || !design?.heightMm || design.heightMm <= 0) return '1'
+  return String(stripRepeats(area.horizontal ? area.width : area.height, (design.heightMm / 10) * garmentUnitsPerCm))
+}
+
 export function fabricTone(name = '', colorHex?: string): Tone {
   const n = name.toLowerCase()
   const linen = /lino|linen/.test(n)

@@ -1,14 +1,20 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type {
-  FinishedGarment, FinishedMovement, FinishedMovementKind, ParsedFinishedGarment, ParsedFinishedMovement,
+  FinishedGarment, FinishedMovement, FinishedMovementKind, ParsedFinishedMovement,
 } from '../front/src/domain/finishedGarments'
+import { productPhotoUrl } from './shops'
 
 type FinishedRow = {
   id: string
   code: string
   garment: string
   size: string
-  fabric_id: string
+  fabric_id: string | null
+  fabric_name: string | null
+  color_hex: string | null
+  title: string | null
+  description: string
+  published: boolean
   collar: string
   sleeve: string
   design_id: string | null
@@ -35,15 +41,18 @@ type MovementRow = {
   customer: { name: string } | null
 }
 
-function toFinishedGarment(row: FinishedRow): FinishedGarment {
+function toFinishedGarment(client: SupabaseClient, row: FinishedRow): FinishedGarment {
   return {
     id: row.id,
     code: row.code,
     garment: row.garment,
     size: row.size,
-    fabricId: row.fabric_id,
-    fabricName: row.fabric?.name ?? 'Tela del taller',
-    fabricColorHex: row.fabric?.color_hex ?? undefined,
+    title: row.title ?? undefined,
+    description: row.description,
+    published: row.published,
+    fabricId: row.fabric_id ?? undefined,
+    fabricName: row.fabric?.name ?? row.fabric_name ?? 'Tela sin nombre',
+    fabricColorHex: row.color_hex ?? row.fabric?.color_hex ?? undefined,
     collar: row.collar,
     sleeve: row.sleeve,
     designId: row.design_id ?? undefined,
@@ -51,12 +60,12 @@ function toFinishedGarment(row: FinishedRow): FinishedGarment {
     embroideryNote: row.embroidery_note,
     unitPriceCents: row.unit_price_cents,
     stock: row.stock,
-    photoPath: row.photo_path ?? undefined,
+    photoUrl: row.photo_path ? productPhotoUrl(client, row.photo_path) : undefined,
     createdAt: row.created_at,
   }
 }
 
-const garmentColumns = 'id,code,garment,size,fabric_id,collar,sleeve,design_id,embroidery_note,unit_price_cents,stock,photo_path,created_at,fabric:fabrics(name,color_hex),design:embroidery_designs(name)'
+const garmentColumns = 'id,code,title,description,published,garment,size,fabric_id,fabric_name,color_hex,collar,sleeve,design_id,embroidery_note,unit_price_cents,stock,photo_path,created_at,fabric:fabrics(name,color_hex),design:embroidery_designs(name)'
 
 export async function loadFinishedGarments(
   client: SupabaseClient, workshop: string, signal: AbortSignal,
@@ -64,7 +73,7 @@ export async function loadFinishedGarments(
   const { data, error } = await client.from('finished_garments').select(garmentColumns)
     .eq('workshop_id', workshop).order('code').abortSignal(signal)
   if (error) throw error
-  return (data as unknown as FinishedRow[]).map(toFinishedGarment)
+  return (data as unknown as FinishedRow[]).map((row) => toFinishedGarment(client, row))
 }
 
 export async function loadFinishedMovements(
@@ -109,27 +118,6 @@ export async function loadAllFinishedMovements(
     note: row.note ?? undefined,
     createdAt: row.created_at,
   }))
-}
-
-export async function createFinishedGarment(
-  client: SupabaseClient, workshop: string, input: ParsedFinishedGarment,
-) {
-  const { data, error } = await client.rpc('create_workshop_finished_garment', {
-    p_workshop: workshop,
-    p_code: input.code,
-    p_garment: input.garment,
-    p_size: input.size,
-    p_fabric: input.fabricId,
-    p_collar: input.collar,
-    p_sleeve: input.sleeve,
-    p_design: input.designId,
-    p_embroidery_note: input.embroideryNote,
-    p_unit_cents: input.unitPriceCents,
-    p_photo_path: null,
-  })
-  if (error) throw error
-  if (typeof data !== 'string' || !data) throw new Error('Supabase no devolvió el identificador de la prenda.')
-  return data
 }
 
 export async function moveFinishedStock(

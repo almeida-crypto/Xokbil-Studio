@@ -14,7 +14,7 @@ async function loadDirectory(client: SupabaseClient, workshop: string, signal: A
   return { customers, orders }
 }
 
-export function CustomersPage({ client, workshop }: DataProps) {
+export function CustomersPage({ client, workshop, takesOrders }: DataProps & { takesOrders: boolean }) {
   const [params] = useSearchParams()
   const { data, setData, failed, retry } = useWorkshopData(client, workshop, loadDirectory)
   const pending = useRef<{ id: string; fields: Omit<Customer, 'id'> } | null>(null)
@@ -35,7 +35,7 @@ export function CustomersPage({ client, workshop }: DataProps) {
 
   function exportCsv() {
     if (!data) return
-    if (params.get('vista') === 'por-cobrar') {
+    if (takesOrders && params.get('vista') === 'por-cobrar') {
       const owedOrders = data.orders.filter((order) => order.balance > 0)
       downloadCsv('cuentas-por-cobrar.csv', owedOrders, [
         { header: 'Folio', value: (o) => o.id },
@@ -58,6 +58,7 @@ export function CustomersPage({ client, workshop }: DataProps) {
     customers={data.customers}
     orders={data.orders}
     add={add}
+    takesOrders={takesOrders}
     extraActions={[{ label: 'Exportar CSV', icon: 'export', onClick: exportCsv, disabled: data.customers.length === 0 }]}
   /> : <LoadingData title="Clientes" failed={failed} retry={retry} />
 }

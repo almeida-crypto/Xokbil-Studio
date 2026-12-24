@@ -1,10 +1,13 @@
 import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { useNavigate } from 'react-router-dom'
 import {
   loadUserMemberships, roleLabels, signOutLocal, subscribeAuthState,
   type Membership, type WorkshopRole,
 } from '../../../apis/auth'
+import { loadClientProfile } from '../../../apis/clients'
 import type { AuthCallbackResult } from '../domain/account'
+import { takeReturnPath } from '../lib/returnPath'
 import { ThemeToggle } from '../ui/ThemeToggle'
 import { Greca } from '../ui/visuals'
 import { XokbilLockup } from '../ui/XokbilEmblem'
@@ -13,6 +16,9 @@ import { AuthSplitLayout } from './AuthSplitLayout'
 import { WorkshopWelcome } from './WorkshopWelcome'
 
 export { roleLabels, type Membership, type WorkshopRole }
+
+/** La app se abrió en el inicio: quien solo compra pasa una vez a «Mis guayaberas» en vez de «Crea tu negocio». */
+let openedAtHome = /^#?\/?$/.test(window.location.hash)
 
 const PublicLanding = lazy(() => import('./PublicLanding'))
 
@@ -45,6 +51,13 @@ function MemberAccess({ client, userId, render }: { client: SupabaseClient; user
   const [loadError, setLoadError] = useState(false)
   const [leaving, setLeaving] = useState(false)
   const [signOutError, setSignOutError] = useState('')
+  const navigate = useNavigate()
+
+  // Quien entró con Google desde una tienda vuelve a donde estaba.
+  useEffect(() => {
+    const path = takeReturnPath()
+    if (path) navigate(path, { replace: true })
+  }, [navigate])
 
   useEffect(() => {
     const pending = new AbortController()
@@ -59,6 +72,20 @@ function MemberAccess({ client, userId, render }: { client: SupabaseClient; user
     void loadMemberships()
     return () => pending.abort()
   }, [client, userId, attempt])
+
+  const withoutBusiness = memberships?.length === 0
+  useEffect(() => {
+    if (!withoutBusiness || !openedAtHome) return
+    const pending = new AbortController()
+    loadClientProfile(client, pending.signal)
+      .then((profile) => {
+        if (pending.signal.aborted) return
+        openedAtHome = false
+        if (profile) navigate('/mis-guayaberas', { replace: true })
+      })
+      .catch(() => undefined)
+    return () => pending.abort()
+  }, [client, navigate, withoutBusiness])
 
   async function signOut() {
     if (leaving) return

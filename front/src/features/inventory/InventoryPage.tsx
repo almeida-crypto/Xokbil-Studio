@@ -4,7 +4,7 @@ import { loadCustomers } from '../../../../apis/customers'
 import { signEmbroideryImages, uploadEmbroideryFile } from '../../../../apis/embroideryStorage'
 import { businessError, useWorkshopData, type DataProps } from '../../../../apis/errors'
 import {
-  createFinishedGarment, loadAllFinishedMovements, loadFinishedGarments, loadFinishedMovements, moveFinishedStock,
+  loadAllFinishedMovements, loadFinishedGarments, loadFinishedMovements, moveFinishedStock,
 } from '../../../../apis/finishedGarments'
 import {
   correctStock, findInventoryItem, insertInventoryItem, loadAdjustments, loadInventory,
@@ -12,51 +12,56 @@ import {
   type StockKind, type WorkshopAdjustmentEntry,
 } from '../../../../apis/inventory'
 import { loadWorkshopSettings, type WorkshopSettings } from '../../../../apis/settings'
+import { loadProductCosts, removeProductPhoto, saveProduct, uploadProductPhoto } from '../../../../apis/shops'
 import type { WorkshopRole } from '../../auth/WorkshopAccess'
 import { parseDst, type DstDesign } from '../../domain/dst'
 import {
   checkEmbroideryFile, embroideryColumns, embroideryFilePath, type EmbroideryFileKind,
 } from '../../domain/embroideryFiles'
-import type { FinishedGarment, FinishedMovement, ParsedFinishedGarment, ParsedFinishedMovement } from '../../domain/finishedGarments'
+import type { FinishedGarment, FinishedMovement, ParsedFinishedMovement } from '../../domain/finishedGarments'
 import {
   hasSameStock, putInventoryItem,
   type InventoryCatalog, type InventoryFields, type InventoryItem, type InventoryKind,
 } from '../../domain/inventory'
 import type { Customer } from '../../domain/orders'
+import { checkProductPhoto, type BusinessKind, type ParsedProduct } from '../../domain/shops'
 import { downloadCsv } from '../../lib/csvDownload'
 import { cacheDecodedDst, downloadDst, loadDst } from '../../ui/DstPreview'
 import { LoadingData } from '../../ui/LoadingData'
 import type { MoveResult } from './FinishedGarmentsPanel'
 import { Inventory, type InventoryResult, type InventoryUpdate } from './Inventory'
 import { LabelsPanel } from './LabelsPanel'
+import type { PhotoChange } from './ProductForm'
 
 const permissionMessage = 'Tu cuenta no tiene permiso para modificar el inventario de este taller.'
 
 type InventoryBundle = {
   catalog: InventoryCatalog
   finished: FinishedGarment[]
+  costs: Record<string, number>
   customers: Customer[]
   materialAdjustments: WorkshopAdjustmentEntry[]
   finishedMovements: FinishedMovement[]
   settings: WorkshopSettings
 }
 
-export function InventoryPage({ client, workshop, canEdit, role = canEdit ? 'admin' : 'production' }: DataProps & {
-  canEdit: boolean; role?: WorkshopRole
+export function InventoryPage({ client, workshop, canEdit, role = canEdit ? 'admin' : 'production', business }: DataProps & {
+  canEdit: boolean; role?: WorkshopRole; business: BusinessKind
 }) {
   const [params] = useSearchParams()
   const navigate = useNavigate()
 
   const loader = useCallback(async (api: DataProps['client'], workshopId: string, signal: AbortSignal): Promise<InventoryBundle> => {
-    const [catalog, finished, customers, materialAdjustments, finishedMovements, settings] = await Promise.all([
+    const [catalog, finished, costs, customers, materialAdjustments, finishedMovements, settings] = await Promise.all([
       loadInventory(api, workshopId, signal),
       loadFinishedGarments(api, workshopId, signal).catch((): FinishedGarment[] => []),
+      role === 'admin' ? loadProductCosts(api, workshopId, signal).catch((): Record<string, number> => ({})) : Promise.resolve({}),
       role === 'admin' || role === 'counter' ? loadCustomers(api, workshopId, signal).catch((): Customer[] => []) : Promise.resolve([]),
       role === 'admin' ? loadWorkshopAdjustments(api, workshopId, signal).catch((): WorkshopAdjustmentEntry[] => []) : Promise.resolve([]),
       loadAllFinishedMovements(api, workshopId, signal).catch((): FinishedMovement[] => []),
       loadWorkshopSettings(api, workshopId, signal),
     ])
-    return { catalog, finished, customers, materialAdjustments, finishedMovements, settings }
+    return { catalog, finished, costs, customers, materialAdjustments, finishedMovements, settings }
   }, [role])
 
   const { data, setData, failed, retry } = useWorkshopData(client, workshop, loader)
@@ -188,13 +193,23 @@ export function InventoryPage({ client, workshop, canEdit, role = canEdit ? 'adm
     setData((current) => current && { ...current, finished: latest, finishedMovements: latestMoves })
   }
 
-  async function handleCreateFinished(input: ParsedFinishedGarment) {
+  async function handleSaveProduct(id: string, product: ParsedProduct, photo: PhotoChange) {
     try {
-      const id = await createFinishedGarment(client, workshop, input)
-      await refreshFinished()
-      return { id }
+      await saveProduct(client, workshop, id, product)
     } catch (failure) {
-      return { message: businessError(failure) ?? 'No pudimos dar de alta la prenda terminada.' }
+      return { message: businessError(failure) ?? 'No pudimos guardar la prenda. Intenta de nuevo.' }
+    }
+    try {
+      if (photo === 'remove') await removeProductPhoto(client, workshop, id)
+      else if (photo) {
+        const checked = checkProductPhoto(photo)
+        if ('message' in checked) return checked
+        await uploadProductPhoto(client, workshop, id, photo, checked.extension)
+      }
+    } catch {
+      return { message: 'La prenda se guardó, pero la foto no. Vuelve a guardar para reintentarlo.' }
+    } finally {
+      await refreshFinished().catch(() => undefined)
     }
   }
 
@@ -226,6 +241,7 @@ export function InventoryPage({ client, workshop, canEdit, role = canEdit ? 'adm
     if (!data) return
     downloadCsv('productos-xokbil.csv', data.finished, [
       { header: 'Código', value: (item) => item.code },
+      { header: 'Modelo', value: (item) => item.title ?? '' },
       { header: 'Prenda', value: (item) => item.garment },
       { header: 'Talla', value: (item) => item.size },
       { header: 'Tela', value: (item) => item.fabricName },
@@ -234,6 +250,7 @@ export function InventoryPage({ client, workshop, canEdit, role = canEdit ? 'adm
       { header: 'Bordado', value: (item) => item.designName ?? '' },
       { header: 'Existencia', value: (item) => item.stock },
       { header: 'Precio MXN', value: (item) => (item.unitPriceCents / 100).toFixed(2) },
+      { header: 'En catálogo', value: (item) => item.published ? 'Sí' : 'No' },
     ])
   }
 
@@ -250,9 +267,11 @@ export function InventoryPage({ client, workshop, canEdit, role = canEdit ? 'adm
     role={role}
     editor={canEdit ? { add, update, history, setColor } : undefined}
     files={files}
+    business={business}
+    productCosts={data.costs}
     finishedGarments={data.finished}
     customers={data.customers}
-    onCreateFinished={canEdit ? handleCreateFinished : undefined}
+    onSaveProduct={canEdit ? handleSaveProduct : undefined}
     onMoveFinished={handleMoveFinished}
     loadFinishedMovements={finishedHistory}
     materialAdjustments={data.materialAdjustments}

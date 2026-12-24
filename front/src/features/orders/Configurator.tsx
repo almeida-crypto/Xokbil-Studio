@@ -11,7 +11,7 @@ import {
 } from '../../domain/quotes'
 import { money } from '../../lib/format'
 import { Garment, type GarmentZoomZone } from '../../ui/Garment'
-import { drawingNumber as measure, garmentUnitsPerCm, stripRepeats, threadTone, zoneArea } from '../../ui/garmentShape'
+import { autoRepeat, drawingNumber as measure, isBackZone, threadTone } from '../../ui/garmentShape'
 import { DstPreview, useDstDesigns } from '../../ui/DstPreview'
 import { PageHeader } from '../../ui/PageHeader'
 import { Icon } from '../../ui/visuals'
@@ -19,22 +19,6 @@ import { Icon } from '../../ui/visuals'
 const steps = ['Prenda y tela', 'Piezas y alforzas', 'Bordado', 'Resumen']
 const decimal = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 2 })
 const integer = new Intl.NumberFormat('es-MX')
-
-function isBackZone(zone: EmbroideryZone) {
-  return zone === 'back-yoke' || zone === 'back-center'
-}
-
-function autoRepeat(
-  zone: EmbroideryZone,
-  view: Pick<Draft, 'garment' | 'collar' | 'sleeve' | 'pockets'>,
-  design?: OrderCatalog['embroideries'][number],
-) {
-  const area = zoneArea(zone, view, isBackZone(zone))?.[0]
-  if (!area || !design?.heightMm || design.heightMm <= 0) return '1'
-  const zoneLength = area.horizontal ? area.width : area.height
-  const designLength = (design.heightMm / 10) * garmentUnitsPerCm
-  return String(stripRepeats(zoneLength, designLength))
-}
 
 function fitThreadIds(blocks: number, existing: readonly string[], defaultThreadId: string) {
   const count = Math.max(1, blocks)

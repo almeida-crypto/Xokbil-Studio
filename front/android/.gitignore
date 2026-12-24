@@ -1,0 +1,8 @@
+.gradle/
+build/
+.idea/
+local.properties
+# Firma: nunca se sube
+keystore.properties
+*.jks
+*.keystore

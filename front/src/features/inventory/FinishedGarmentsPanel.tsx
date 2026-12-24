@@ -1,20 +1,21 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import type { WorkshopRole } from '../../auth/WorkshopAccess'
 import {
-  parseFinishedMovement, parseNewFinishedGarment,
-  type FinishedGarment, type FinishedMovement, type FinishedMovementKind,
-  type ParsedFinishedGarment, type ParsedFinishedMovement,
+  parseFinishedMovement,
+  type FinishedGarment, type FinishedMovement, type ManualMovementKind, type ParsedFinishedMovement,
 } from '../../domain/finishedGarments'
 import type { InventoryCatalog } from '../../domain/inventory'
-import { collars, garments, sizes, sleeves, type Customer } from '../../domain/orders'
+import { garments, sizes, type Customer } from '../../domain/orders'
+import { productProfit, type BusinessKind } from '../../domain/shops'
 import { matchesSearch, money } from '../../lib/format'
 import { DataTable, type DataTableColumn } from '../../ui/DataTable'
 import { DataToolbar } from '../../ui/DataToolbar'
 import { Drawer } from '../../ui/Drawer'
 import { EmptyState } from '../../ui/EmptyState'
-import { Garment } from '../../ui/Garment'
 import { fabricTone } from '../../ui/garmentShape'
+import { ProductVisual } from '../../ui/ProductVisual'
 import { DEFAULT_STOCK_THRESHOLDS, StockBadge } from '../../ui/StockBadge'
+import { ProductForm, productFormId, type SaveProduct } from './ProductForm'
 
 const dateTime = new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium', timeStyle: 'short' })
 
@@ -64,7 +65,7 @@ const sortOptions = [
 ] as const
 
 export function FinishedGarmentsPanel({
-  items, catalog, customers, role, onCreate, onMove, loadMovements,
+  items, catalog, customers, role, business = 'maker', costs = {}, onSave, onMove, loadMovements,
   createOpen = false, onCreateOpenChange, lowStockThreshold = DEFAULT_STOCK_THRESHOLDS.garments,
   onSellGarment,
 }: {
@@ -72,7 +73,10 @@ export function FinishedGarmentsPanel({
   catalog: InventoryCatalog
   customers: Customer[]
   role: WorkshopRole
-  onCreate?: (input: ParsedFinishedGarment) => Promise<{ id: string } | { message: string }>
+  business?: BusinessKind
+  /** Último costo de compra por prenda; solo llega para Administración. */
+  costs?: Readonly<Record<string, number>>
+  onSave?: SaveProduct
   onMove: (item: FinishedGarment, movement: ParsedFinishedMovement) => Promise<MoveResult>
   loadMovements: (itemId: string) => Promise<FinishedMovement[]>
   createOpen?: boolean
@@ -89,16 +93,19 @@ export function FinishedGarmentsPanel({
   const [sortBy, setSortBy] = useState<string>('code-asc')
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set())
   const [detailItemId, setDetailItemId] = useState<string | null>(null)
-  const [activeKind, setActiveKind] = useState<FinishedMovementKind | null>(null)
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [activeKind, setActiveKind] = useState<ManualMovementKind | null>(null)
   const [notice, setNotice] = useState('')
   const [problem, setProblem] = useState('')
   const [saving, setSaving] = useState(false)
 
   const detailItem = detailItemId ? items.find((item) => item.id === detailItemId) : undefined
+  const editingItem = editingId ? items.find((item) => item.id === editingId) : undefined
+  const detailProfit = detailItem && productProfit(detailItem.unitPriceCents, costs[detailItem.id])
 
   const visible = useMemo(() => {
     const filtered = items.filter((item) =>
-      matchesSearch(`${item.code} ${item.garment} ${item.fabricName} ${item.embroideryNote}`, codeQuery)
+      matchesSearch(`${item.code} ${item.title ?? ''} ${item.garment} ${item.fabricName} ${item.embroideryNote}`, codeQuery)
       && (!garmentFilter || item.garment === garmentFilter)
       && (!sizeFilter || item.size === sizeFilter)
       && (!fabricFilter || item.fabricId === fabricFilter)
@@ -113,55 +120,18 @@ export function FinishedGarmentsPanel({
 
   const filterCount = [garmentFilter, sizeFilter, fabricFilter, designFilter].filter(Boolean).length
 
-  const roleActions: readonly { kind: FinishedMovementKind; label: string }[] = role === 'admin'
+  const roleActions: readonly { kind: ManualMovementKind; label: string }[] = role === 'admin'
     ? [
       { kind: 'Venta', label: 'Vender' },
       { kind: 'Devolución', label: 'Devolución' },
-      { kind: 'Producción terminada', label: 'Producción' },
+      ...(business === 'maker' ? [{ kind: 'Producción terminada', label: 'Producción' } as const] : []),
       { kind: 'Ajuste', label: 'Ajuste' },
     ]
     : role === 'counter'
       ? [{ kind: 'Venta', label: 'Vender' }, { kind: 'Devolución', label: 'Devolución' }]
       : [{ kind: 'Producción terminada', label: 'Producción terminada' }]
 
-  async function submitNew(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!onCreate || saving) return
-    const form = new FormData(event.currentTarget)
-    const parsed = parseNewFinishedGarment({
-      code: String(form.get('code') ?? ''),
-      garment: String(form.get('garment') ?? ''),
-      size: String(form.get('size') ?? ''),
-      fabricId: String(form.get('fabricId') ?? ''),
-      collar: String(form.get('collar') ?? ''),
-      sleeve: String(form.get('sleeve') ?? ''),
-      designId: String(form.get('designId') ?? ''),
-      embroideryNote: String(form.get('embroideryNote') ?? ''),
-      unitPrice: String(form.get('unitPrice') ?? ''),
-    }, catalog.fabrics.map(({ id }) => id), catalog.embroideries.map(({ id }) => id))
-    if ('field' in parsed) {
-      setProblem(parsed.message)
-      return
-    }
-    setSaving(true)
-    setProblem('')
-    setNotice('')
-    try {
-      const result = await onCreate(parsed)
-      if ('message' in result) {
-        setProblem(result.message)
-        return
-      }
-      onCreateOpenChange?.(false)
-      setNotice(`Prenda ${parsed.code} dada de alta con existencia 0.`)
-    } catch {
-      setProblem('No pudimos dar de alta la prenda terminada.')
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  async function submitMove(item: FinishedGarment, kind: FinishedMovementKind, event: FormEvent<HTMLFormElement>) {
+  async function submitMove(item: FinishedGarment, kind: ManualMovementKind, event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (saving) return
     const form = new FormData(event.currentTarget)
@@ -193,7 +163,7 @@ export function FinishedGarmentsPanel({
     }
   }
 
-  function openDetail(item: FinishedGarment, initialKind: FinishedMovementKind | null = null) {
+  function openDetail(item: FinishedGarment, initialKind: ManualMovementKind | null = null) {
     if (initialKind === 'Venta' && onSellGarment) {
       onSellGarment(item)
       return
@@ -203,6 +173,12 @@ export function FinishedGarmentsPanel({
     setActiveKind(initialKind)
   }
 
+  function closeForm() {
+    if (saving) return
+    setEditingId(null)
+    onCreateOpenChange?.(false)
+  }
+
   const columns: DataTableColumn<FinishedGarment>[] = [
     {
       key: 'thumb',
@@ -210,13 +186,7 @@ export function FinishedGarmentsPanel({
       width: '56px',
       mobileRole: 'thumb',
       render: (item) => <span className="table-thumb" aria-hidden="true">
-        <Garment back={false} garment={item.garment} collar={item.collar} sleeve={item.sleeve}
-          pockets={item.garment === 'Guayabera tradicional' ? 'Cuatro bolsas' : 'Dos bolsas'}
-          frontPleats={item.garment === 'Guayabera tradicional' ? 6 : 0} backPleats={0}
-          pleatWidth={0.3} pleatGap={0.3}
-          fabric={item.fabricName} fabricColor={item.fabricColorHex}
-          design={item.designName} placement={item.designName ? 'left' : undefined}
-          animated={false} />
+        <ProductVisual product={item} />
       </span>,
     },
     {
@@ -225,7 +195,7 @@ export function FinishedGarmentsPanel({
       mobileRole: 'primary',
       render: (item) => <div className="table-cell-stack">
         <strong>{item.code}</strong>
-        <span className="meta">{item.garment}{item.designName ? ` · ${item.designName}` : ''}</span>
+        <span className="meta">{item.title ?? item.garment}{item.designName ? ` · ${item.designName}` : ''}{item.published ? ' · En catálogo' : ''}</span>
       </div>,
     },
     {
@@ -309,21 +279,21 @@ export function FinishedGarmentsPanel({
                 {sizes.map((option) => <option key={option}>{option}</option>)}
               </select>
             </div>
-            <div className="field">
+            {business === 'maker' && <div className="field">
               <label htmlFor="fg-fabric">Tela</label>
               <select id="fg-fabric" value={fabricFilter} onChange={(event) => setFabricFilter(event.target.value)}>
                 <option value="">Todas</option>
                 {catalog.fabrics.map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}
               </select>
-            </div>
-            <div className="field">
+            </div>}
+            {business === 'maker' && <div className="field">
               <label htmlFor="fg-design">Bordado</label>
               <select id="fg-design" value={designFilter} onChange={(event) => setDesignFilter(event.target.value)}>
                 <option value="">Todos</option>
                 <option value="none">Sin bordado</option>
                 {catalog.embroideries.map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}
               </select>
-            </div>
+            </div>}
           </>,
           onClear: () => {
             setGarmentFilter('')
@@ -356,7 +326,7 @@ export function FinishedGarmentsPanel({
           />
           : <EmptyState
             message="Aún no hay prendas registradas."
-            action={role === 'admin' && onCreate
+            action={onSave
               ? { label: 'Nueva prenda', icon: 'plus', onClick: () => { setProblem(''); onCreateOpenChange?.(true) } }
               : undefined}
           />}
@@ -364,76 +334,26 @@ export function FinishedGarmentsPanel({
     </section>
 
     <Drawer
-      open={Boolean(createOpen && role === 'admin' && onCreate)}
-      title="Nueva prenda terminada"
-      subtitle="Se crea con existencia inicial de 0 piezas."
-      onClose={() => { if (!saving) { setProblem(''); onCreateOpenChange?.(false) } }}
+      open={Boolean(onSave && (createOpen || editingItem))}
+      title={editingItem ? `Editar ${editingItem.code}` : 'Nueva prenda'}
+      subtitle={editingItem ? 'La existencia se cambia con movimientos o compras.' : 'Se crea con 0 piezas; súmalas con una compra o un movimiento.'}
+      onClose={closeForm}
       footer={<>
-        <button type="button" className="button button-secondary" disabled={saving} onClick={() => onCreateOpenChange?.(false)}>Cancelar</button>
-        <button type="submit" form="fg-new-form" className="button" disabled={saving}>{saving ? 'Guardando…' : 'Guardar prenda'}</button>
+        <button type="button" className="button button-secondary" disabled={saving} onClick={closeForm}>Cancelar</button>
+        <button type="submit" form={productFormId} className="button" disabled={saving}>{saving ? 'Guardando…' : 'Guardar prenda'}</button>
       </>}
     >
-      <form id="fg-new-form" className="workflow-card" onSubmit={submitNew} noValidate>
-        <div className="field">
-          <label htmlFor="fg-new-code">Código</label>
-          <input id="fg-new-code" name="code" maxLength={40} required autoComplete="off" />
-        </div>
-        <div className="form-grid">
-          <div className="field">
-            <label htmlFor="fg-new-garment">Prenda</label>
-            <select id="fg-new-garment" name="garment" defaultValue={garments[0]}>
-              {garments.map((option) => <option key={option}>{option}</option>)}
-            </select>
-          </div>
-          <div className="field">
-            <label htmlFor="fg-new-size">Talla</label>
-            <select id="fg-new-size" name="size" defaultValue="40">
-              {sizes.map((option) => <option key={option}>{option}</option>)}
-            </select>
-          </div>
-        </div>
-        <div className="field">
-          <label htmlFor="fg-new-fabric">Tela</label>
-          <select id="fg-new-fabric" name="fabricId" defaultValue={catalog.fabrics[0]?.id ?? ''}>
-            {catalog.fabrics.map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}
-          </select>
-        </div>
-        <div className="form-grid">
-          <div className="field">
-            <label htmlFor="fg-new-collar">Cuello</label>
-            <select id="fg-new-collar" name="collar" defaultValue={collars[0]}>
-              {collars.map((option) => <option key={option}>{option}</option>)}
-            </select>
-          </div>
-          <div className="field">
-            <label htmlFor="fg-new-sleeve">Manga</label>
-            <select id="fg-new-sleeve" name="sleeve" defaultValue={sleeves[0]}>
-              {sleeves.map((option) => <option key={option}>{option}</option>)}
-            </select>
-          </div>
-        </div>
-        <div className="field">
-          <label htmlFor="fg-new-design">Bordado (opcional)</label>
-          <select id="fg-new-design" name="designId" defaultValue="">
-            <option value="">Sin bordado</option>
-            {catalog.embroideries.map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}
-          </select>
-        </div>
-        <div className="field">
-          <label htmlFor="fg-new-price">Precio de venta (MXN)</label>
-          <input id="fg-new-price" name="unitPrice" inputMode="decimal" required />
-        </div>
-        <div className="field">
-          <label htmlFor="fg-new-note">Nota de bordado (opcional)</label>
-          <input id="fg-new-note" name="embroideryNote" maxLength={120} />
-        </div>
-        {problem && <p className="field-error" role="alert">{problem}</p>}
-      </form>
+      {onSave && <ProductForm key={editingItem?.id ?? 'nueva'} item={editingItem} catalog={catalog} onSave={onSave} onSaving={setSaving}
+        onSaved={(code) => {
+          setNotice(editingItem ? `Cambios guardados en ${code}.` : `Prenda ${code} dada de alta con existencia 0.`)
+          setEditingId(null)
+          onCreateOpenChange?.(false)
+        }} />}
     </Drawer>
 
     <Drawer
       open={Boolean(detailItem)}
-      title={detailItem ? `${detailItem.code} · ${detailItem.garment}` : 'Prenda'}
+      title={detailItem ? `${detailItem.code} · ${detailItem.title ?? detailItem.garment}` : 'Prenda'}
       subtitle={detailItem ? `Talla ${detailItem.size} · ${money.format(detailItem.unitPriceCents / 100)}` : undefined}
       onClose={() => { if (!saving) { setDetailItemId(null); setActiveKind(null); setProblem('') } }}
       footer={activeKind && detailItem ? <>
@@ -443,17 +363,12 @@ export function FinishedGarmentsPanel({
     >
       {detailItem && <>
         <div className="quote-garment-preview">
-          <Garment back={false} garment={detailItem.garment} collar={detailItem.collar} sleeve={detailItem.sleeve}
-            pockets={detailItem.garment === 'Guayabera tradicional' ? 'Cuatro bolsas' : 'Dos bolsas'}
-            frontPleats={detailItem.garment === 'Guayabera tradicional' ? 6 : 0} backPleats={0}
-            pleatWidth={0.3} pleatGap={0.3}
-            fabric={detailItem.fabricName} fabricColor={detailItem.fabricColorHex}
-            design={detailItem.designName} placement={detailItem.designName ? 'left' : undefined}
-            animated={false} />
+          <ProductVisual product={detailItem} alt={`Foto de ${detailItem.code}`} />
         </div>
         <dl className="client-facts">
           <div><dt>Existencia</dt><dd><StockBadge quantity={detailItem.stock} threshold={lowStockThreshold} unit={detailItem.stock === 1 ? 'pza' : 'pzas'} /></dd></div>
           <div><dt>Tela</dt><dd><span className="material-swatch" style={{ background: fabricTone(detailItem.fabricName, detailItem.fabricColorHex).fill }} aria-hidden="true" /> {detailItem.fabricName}</dd></div>
+          {detailProfit && <div><dt>Costo y ganancia</dt><dd>{money.format((costs[detailItem.id] ?? 0) / 100)} · {detailProfit.cents < 0 ? 'Pierdes' : 'Ganas'} {money.format(Math.abs(detailProfit.cents) / 100)} ({detailProfit.percent} %)</dd></div>}
           <div><dt>Detalles</dt><dd>{detailItem.collar} · Manga {detailItem.sleeve.toLowerCase()}</dd></div>
           <div><dt>Bordado</dt><dd>{detailItem.designName ? `${detailItem.designName}${detailItem.embroideryNote ? ` · ${detailItem.embroideryNote}` : ''}` : (detailItem.embroideryNote || 'Sin bordado')}</dd></div>
         </dl>
@@ -474,6 +389,11 @@ export function FinishedGarmentsPanel({
             }}>
             {label}
           </button>)}
+          {onSave && <button type="button" className="button button-secondary" disabled={saving} onClick={() => {
+            setDetailItemId(null)
+            setActiveKind(null)
+            setEditingId(detailItem.id)
+          }}>Editar</button>}
         </div>
 
         {activeKind && <form id="fg-move-form" className="workflow-card inset" onSubmit={(event) => void submitMove(detailItem, activeKind, event)} noValidate>

@@ -16,8 +16,10 @@ export type SupplierRecord = {
   createdAt: string
 }
 
+export type PurchaseKind = 'fabrics' | 'threads' | 'garments'
+
 export type PurchaseLineInput = {
-  kind: 'fabrics' | 'threads'
+  kind: PurchaseKind
   itemId: string
   quantity: number
   unitCents: number
@@ -25,7 +27,7 @@ export type PurchaseLineInput = {
 
 export type PurchaseLineRecord = {
   position: number
-  kind: 'fabrics' | 'threads'
+  kind: PurchaseKind
   itemId: string
   itemCode: string
   itemName: string
@@ -124,7 +126,7 @@ export async function loadPurchases(
     id: string; folio: string; supplier_id: string; note: string | null; total_cents: number; created_at: string
     supplier: { name: string } | null
     lines: {
-      position: number; kind: 'fabrics' | 'threads'; item_id: string; item_code: string
+      position: number; kind: PurchaseKind; item_id: string; item_code: string
       item_name: string; quantity: number | string; unit_cost_cents: number; line_total_cents: number
     }[]
   }[]).map((row) => ({

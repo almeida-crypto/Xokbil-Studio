@@ -1,16 +1,23 @@
 // Reglas puras del inventario de prendas terminadas y sus movimientos de existencia.
-import { collars, garments, parseCents, sizes, sleeves } from './orders.ts'
+import { parseCents } from './orders.ts'
 
-export const finishedMovementKinds = ['Producción terminada', 'Venta', 'Ajuste', 'Devolución'] as const
-export type FinishedMovementKind = (typeof finishedMovementKinds)[number]
+/** Movimientos que registra una persona. Los demás los generan las compras y los apartados de clientes. */
+export type ManualMovementKind = 'Producción terminada' | 'Venta' | 'Ajuste' | 'Devolución'
+export type FinishedMovementKind = ManualMovementKind | 'Compra' | 'Apartado' | 'Fin de apartado'
 
 export type FinishedGarment = {
   id: string
   code: string
   garment: string
   size: string
-  fabricId: string
+  /** Nombre comercial del modelo en el catálogo. */
+  title?: string
+  description: string
+  published: boolean
+  /** Falta cuando la tela se escribió a mano. */
+  fabricId?: string
   fabricName: string
+  /** Color propio de la prenda o, si no tiene, el de su tela. */
   fabricColorHex?: string
   collar: string
   sleeve: string
@@ -19,7 +26,7 @@ export type FinishedGarment = {
   embroideryNote: string
   unitPriceCents: number
   stock: number
-  photoPath?: string
+  photoUrl?: string
   createdAt: string
 }
 
@@ -46,75 +53,6 @@ export function finishedStockBadge(stock: number): FinishedStockBadge {
   return undefined
 }
 
-export type NewFinishedGarmentInput = {
-  code: string
-  garment: string
-  size: string
-  fabricId: string
-  collar: string
-  sleeve: string
-  designId: string
-  embroideryNote: string
-  unitPrice: string
-}
-
-export type ParsedFinishedGarment = {
-  code: string
-  garment: string
-  size: string
-  fabricId: string
-  collar: string
-  sleeve: string
-  designId: string | null
-  embroideryNote: string
-  unitPriceCents: number
-}
-
-export function parseNewFinishedGarment(
-  input: NewFinishedGarmentInput,
-  validFabricIds: readonly string[],
-  validDesignIds: readonly string[],
-): ParsedFinishedGarment | { field: keyof NewFinishedGarmentInput; message: string } {
-  const code = input.code.trim()
-  if (!code || code.length > 40) {
-    return { field: 'code', message: 'Escribe un código de hasta 40 caracteres.' }
-  }
-  if (!(garments as readonly string[]).includes(input.garment)) {
-    return { field: 'garment', message: 'Elige un tipo de prenda válido.' }
-  }
-  if (!(sizes as readonly string[]).includes(input.size)) {
-    return { field: 'size', message: 'Elige una talla válida.' }
-  }
-  if (!validFabricIds.includes(input.fabricId)) {
-    return { field: 'fabricId', message: 'Selecciona una tela del catálogo.' }
-  }
-  if (!(collars as readonly string[]).includes(input.collar)) {
-    return { field: 'collar', message: 'Elige un tipo de cuello válido.' }
-  }
-  if (!(sleeves as readonly string[]).includes(input.sleeve)) {
-    return { field: 'sleeve', message: 'Elige un tipo de manga válido.' }
-  }
-  const designId = input.designId.trim() || null
-  if (designId && !validDesignIds.includes(designId)) {
-    return { field: 'designId', message: 'Selecciona un bordado del catálogo.' }
-  }
-  const unitPriceCents = parseCents(input.unitPrice)
-  if (unitPriceCents === undefined || unitPriceCents > 2_147_483_647) {
-    return { field: 'unitPrice', message: 'Ingresa un precio en MXN mayor o igual a cero.' }
-  }
-  return {
-    code,
-    garment: input.garment,
-    size: input.size,
-    fabricId: input.fabricId,
-    collar: input.collar,
-    sleeve: input.sleeve,
-    designId,
-    embroideryNote: input.embroideryNote.trim(),
-    unitPriceCents,
-  }
-}
-
 export type FinishedMovementInput = {
   quantity: string
   unitPrice?: string
@@ -123,7 +61,7 @@ export type FinishedMovementInput = {
 }
 
 export type ParsedFinishedMovement = {
-  kind: FinishedMovementKind
+  kind: ManualMovementKind
   quantity: number
   unitPriceCents: number | null
   customerId: string | null
@@ -132,7 +70,7 @@ export type ParsedFinishedMovement = {
 
 /** Valida un movimiento de existencia de prenda terminada antes de enviarlo a Supabase. */
 export function parseFinishedMovement(
-  kind: FinishedMovementKind,
+  kind: ManualMovementKind,
   input: FinishedMovementInput,
   currentStock: number,
 ): ParsedFinishedMovement | { field: 'quantity' | 'unitPrice' | 'note'; message: string } {

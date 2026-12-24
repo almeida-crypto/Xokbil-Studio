@@ -2,7 +2,7 @@
 
 La capa [`apis/`](../apis/) es la única parte de la aplicación web que se comunica con Supabase. Toda operación de escritura crítica pasa por **funciones RPC públicas** (`security invoker`) que delegan en funciones privadas del esquema `workshop_private` (`security definer`), donde se validan rol, pertenencia al taller, reglas de negocio e idempotencia dentro de una sola transacción.
 
-Las 27 funciones públicas de PostgreSQL se definen en [`back/supabase/migrations/`](../back/supabase/migrations/).
+Las funciones públicas de PostgreSQL se definen en [`back/supabase/migrations/`](../back/supabase/migrations/).
 
 ## Convenciones generales
 
@@ -13,7 +13,7 @@ Las 27 funciones públicas de PostgreSQL se definen en [`back/supabase/migration
   - `22023`: validación de negocio o dato inválido (el mensaje llega en español y se muestra directo en la interfaz vía `businessError` en [`apis/errors.ts`](../apis/errors.ts)).
   - `42501`: cuenta sin permiso para el rol o taller solicitado.
   - `40001`: conflicto de concurrencia en existencia de prenda terminada (`move_workshop_finished_stock`).
-- **Zona horaria:** los folios (`TK-AAAA-NNN`, `COT-AAAA-NNN`, `V-AAAA-NNN`, `C-AAAA-NNN`) y cortes de fecha usan `America/Merida`.
+- **Zona horaria:** los folios (`TK-AAAA-NNN`, `COT-AAAA-NNN`, `V-AAAA-NNN`, `C-AAAA-NNN`, `S-AAAA-NNN`) y cortes de fecha usan `America/Merida`.
 
 ---
 
@@ -196,7 +196,7 @@ Las 27 funciones públicas de PostgreSQL se definen en [`back/supabase/migration
 
 ### `create_workshop`
 - **Roles permitidos:** cualquier cuenta autenticada (`auth.uid() is not null`).
-- **Parámetros:** `p_name text` (nombre del taller, de 2 a 100 caracteres).
+- **Parámetros:** `p_name text` (nombre del negocio, de 2 a 100 caracteres) y `p_kind text` (`'maker'` | `'reseller'`).
 - **Devuelve:** `uuid` — identificador del taller creado en `workshops`, con slug único derivado del nombre y membresía `'admin'` para la cuenta creadora.
 - **Errores frecuentes:** `42501` sin sesión; `22023` nombre vacío/fuera de rango o límite de 3 talleres creados por cuenta superado.
 
@@ -222,7 +222,7 @@ Las 27 funciones públicas de PostgreSQL se definen en [`back/supabase/migration
 
 ## 9. Consultas directas por RLS y Storage
 
-Además de las 27 funciones RPC, `apis/` realiza lecturas `SELECT` protegidas por **Row Level Security** y contadas escrituras con permisos acotados por columna:
+Además de las funciones RPC, `apis/` realiza lecturas `SELECT` protegidas por **Row Level Security** y contadas escrituras con permisos acotados por columna:
 
 | Módulo en `apis/` | Tablas / servicios consultados | Escrituras directas permitidas |
 | --- | --- | --- |
@@ -237,4 +237,46 @@ Además de las 27 funciones RPC, `apis/` realiza lecturas `SELECT` protegidas po
 | `sales.ts` | `counter_sales`, `counter_sale_lines`, `counter_sale_payments` | Solo vía RPCs |
 | `purchases.ts` | `suppliers`, `purchases`, `purchase_lines`, `expenses` | Solo vía RPCs |
 | `settings.ts` | `workshop_settings`, `price_lists` | Solo vía RPCs |
+| `shops.ts` | `shop_profiles`, `workshops`, bucket público `products` | Fotos de producto (`admin`); lo demás vía RPCs |
+| `clients.ts` | `client_profiles`, `shop_requests` (el negocio, sin borradores), bucket privado `receipts` | El cliente sube su comprobante mientras está pendiente y lo borra al cerrarse la solicitud; lo demás vía RPCs |
 | `reports.ts` | Lecturas agregadas para panel de inicio + RPC `workshop_report` | Ninguna |
+
+---
+
+## 10. Catálogo público
+
+Únicas funciones que puede ejecutar una persona sin cuenta (`anon`). Solo devuelven negocios publicados.
+
+| Función | Devuelve |
+| --- | --- |
+| `public_shops()` | Tiendas publicadas: nombre, ciudad, tipo, calificación y si reciben diseños o mayoreo. |
+| `public_shop(p_slug)` | Datos públicos, prendas publicadas con precio y disponibilidad (sí o no) y qué solicitudes recibe. |
+| `public_shop_materials(p_slug)` | Nombres y colores de telas e hilos, y bordados, si el taller recibe diseños a medida. |
+
+Administración configura todo esto con `set_workshop_shop_profile`, `save_workshop_product`, `set_workshop_product_photo` y `set_workshop_shop_requests`.
+
+## 11. Clientes y solicitudes
+
+**Cliente** (cualquier cuenta; solo opera sobre lo suyo):
+
+| Función | Qué hace |
+| --- | --- |
+| `save_client_profile` | Guarda nombre, teléfono de 10 dígitos y medidas opcionales. |
+| `set_client_favorite`, `client_favorite_slugs` | Marca y lista tiendas favoritas. |
+| `save_client_request(p_slug, p_request, p_data, p_send)` | Guarda un borrador o envía la solicitud y devuelve su folio `S-…`. `p_request` evita duplicados. |
+| `client_requests()` | Sus solicitudes con precio, etapa del pedido y, cuando ya aceptó, los datos para el anticipo. |
+| `answer_client_request(p_request, p_action, p_reason)` | `accept`, `cancel` o `discard` (borrador). |
+| `attach_client_receipt(p_request, p_path)` | Liga el comprobante ya subido al bucket `receipts`. |
+| `rate_client_request(p_request, p_stars, p_note)` | Califica de 1 a 5 una solicitud entregada. |
+| `delete_client_account()` | Elimina la cuenta. Rechaza con `22023` si hay pedidos en curso o pertenece a un negocio. |
+
+**Negocio** (`admin`, `counter`):
+
+| Función | Qué hace |
+| --- | --- |
+| `quote_shop_request` | Fija precio por pieza, anticipo, fecha y nota. |
+| `reject_shop_request` | Rechaza con motivo y libera lo apartado. |
+| `confirm_shop_request` | Confirma el anticipo. A medida: crea cliente, pedido, abono y ficha, y devuelve `TK-…`. |
+| `deliver_shop_request` | Entrega un apartado o mayoreo, descuenta existencia y devuelve la venta `V-…`. |
+
+Estados: `draft → sent → quoted → accepted → receipt → confirmed → completed`; se cierra antes con `rejected` o `cancelled`.

@@ -107,7 +107,7 @@ function HorizontalBarChart({
   </div>
 }
 
-export function ReportsPage({ client, workshop, workshopName }: DataProps & { workshopName: string }) {
+export function ReportsPage({ client, workshop, workshopName, takesOrders }: DataProps & { workshopName: string; takesOrders: boolean }) {
   const today = todayMerida()
   const [preset, setPreset] = useState<PeriodPreset>('month')
   const [from, setFrom] = useState(() => `${today.slice(0, 7)}-01`)
@@ -171,7 +171,9 @@ export function ReportsPage({ client, workshop, workshopName }: DataProps & { wo
   return <>
     <PageHeader
       title="Reportes"
-      subtitle="Ingresos reales por fecha de Mérida (excluye ventas canceladas), pedidos y saldos."
+      subtitle={takesOrders
+        ? 'Ingresos reales por fecha de Mérida (excluye ventas canceladas), pedidos y saldos.'
+        : 'Ingresos reales por fecha de Mérida (excluye ventas canceladas), compras y gastos.'}
       primaryAction={<button type="button" className="button no-print" onClick={() => setShowCutoff((open) => !open)}>
         <Icon name="receipt" />{showCutoff ? 'Ocultar corte' : 'Corte del día'}
       </button>}
@@ -226,9 +228,9 @@ export function ReportsPage({ client, workshop, workshopName }: DataProps & { wo
               <tr><td>Mostrador · Efectivo</td><td className="numeric-cell">{money.format(cashTotal / 100)}</td></tr>
               <tr><td>Mostrador · Tarjeta</td><td className="numeric-cell">{money.format(cardTotal / 100)}</td></tr>
               <tr><td>Mostrador · Transferencia</td><td className="numeric-cell">{money.format(transferTotal / 100)}</td></tr>
-              <tr><td>Pedidos · Abonos y anticipos</td><td className="numeric-cell">{money.format(orderPayTotal / 100)}</td></tr>
+              {takesOrders && <tr><td>Pedidos · Abonos y anticipos</td><td className="numeric-cell">{money.format(orderPayTotal / 100)}</td></tr>}
               <tr><th>Total ingresos del periodo</th><th className="numeric-cell">{money.format(report.incomeCents / 100)}</th></tr>
-              <tr><td>Compras de materiales</td><td className="numeric-cell">-{money.format(report.purchasesCents / 100)}</td></tr>
+              <tr><td>{takesOrders ? 'Compras de materiales y prendas' : 'Compras de prendas'}</td><td className="numeric-cell">-{money.format(report.purchasesCents / 100)}</td></tr>
               <tr><td>Gastos operativos</td><td className="numeric-cell">-{money.format(report.expensesCents / 100)}</td></tr>
               <tr><th>Utilidad aproximada</th><th className="numeric-cell">{money.format(report.profitApproxCents / 100)}</th></tr>
             </tbody>
@@ -311,6 +313,8 @@ export function ReportsPage({ client, workshop, workshopName }: DataProps & { wo
             : <EmptyState message="No hubo ventas de mostrador en este periodo." />}
         </section>
 
+        {/* 3 y 4 solo aplican a talleres que levantan pedidos a medida */}
+        {takesOrders && <>
         {/* 3. Pedidos por etapa */}
         <section className="card chart-card" aria-labelledby="chart-stages-title">
           <div className="section-heading">
@@ -361,6 +365,7 @@ export function ReportsPage({ client, workshop, workshopName }: DataProps & { wo
             <span className="chart-legend-item"><span className="chart-legend-swatch" style={{ background: 'var(--chart-red)' }} />31+ días: {money.format(report.receivables.daysOver30 / 100)}</span>
           </div>
         </section>
+        </>}
       </div>
 
       {(report.topDesigns.length > 0 || report.expensesByCategory.length > 0) && <div className="detail-grid">

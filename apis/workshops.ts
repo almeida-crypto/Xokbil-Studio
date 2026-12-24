@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import type { BusinessKind } from '../front/src/domain/shops'
 
 export type InviteRole = 'counter' | 'production'
 
@@ -24,9 +25,9 @@ type InviteRow = {
   revoked_at: string | null
 }
 
-export async function createWorkshop(client: SupabaseClient, name: string): Promise<string> {
-  const { data, error } = await client.rpc('create_workshop', { p_name: name.trim() })
-  if (error || typeof data !== 'string') throw error ?? new Error('No se pudo registrar el taller.')
+export async function createWorkshop(client: SupabaseClient, name: string, kind: BusinessKind): Promise<string> {
+  const { data, error } = await client.rpc('create_workshop', { p_name: name.trim(), p_kind: kind })
+  if (error || typeof data !== 'string') throw error ?? new Error('No se pudo registrar el negocio.')
   return data
 }
 

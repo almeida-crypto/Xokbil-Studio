@@ -41,14 +41,16 @@ function ageInDays(isoDate?: string): number {
   return Math.max(0, Math.floor(ms / 86_400_000))
 }
 
-export function Customers({ customers, orders, add, extraActions = [] }: {
+export function Customers({ customers, orders, add, takesOrders = true, extraActions = [] }: {
   customers: Customer[]
   orders: Order[]
   add: (customer: Omit<Customer, 'id'>) => Customer | undefined | Promise<Customer | undefined>
+  /** Las tiendas que revenden no levantan pedidos a medida ni manejan saldos. */
+  takesOrders?: boolean
   extraActions?: readonly PageSecondaryAction[]
 }) {
   const [params, setParams] = useSearchParams()
-  const vista = params.get('vista') === 'por-cobrar' ? 'receivables' : 'directory'
+  const vista = takesOrders && params.get('vista') === 'por-cobrar' ? 'receivables' : 'directory'
   const [query, setQuery] = useState('')
   const [onlyOwed, setOnlyOwed] = useState(false)
   const [sortBy, setSortBy] = useState<string>('name-asc')
@@ -164,22 +166,22 @@ export function Customers({ customers, orders, add, extraActions = [] }: {
       mobileRole: 'meta',
       render: ({ customer }) => customer.usualSize || '—',
     },
-    {
+    ...(takesOrders ? [{
       key: 'orders',
       header: 'Pedidos',
-      align: 'end',
+      align: 'end' as const,
       width: '100px',
-      mobileRole: 'meta',
-      render: ({ orders: list }) => list.length,
+      mobileRole: 'meta' as const,
+      render: ({ orders: list }: CustomerRow) => list.length,
     },
     {
       key: 'owed',
       header: 'Saldo pendiente',
-      align: 'end',
+      align: 'end' as const,
       width: '140px',
-      mobileRole: 'value',
-      render: ({ owedCents }) => owedCents > 0 ? money.format(owedCents / 100) : 'Al corriente',
-    },
+      mobileRole: 'value' as const,
+      render: ({ owedCents }: CustomerRow) => owedCents > 0 ? money.format(owedCents / 100) : 'Al corriente',
+    }] : []),
     {
       key: 'actions',
       header: 'Acciones',
@@ -253,14 +255,14 @@ export function Customers({ customers, orders, add, extraActions = [] }: {
       title={vista === 'receivables' ? 'Cuentas por cobrar' : 'Clientes'}
       subtitle={vista === 'receivables'
         ? 'Pedidos con saldo pendiente ordenados por antigüedad.'
-        : 'Directorio de clientes, historial de pedidos y saldos.'}
+        : takesOrders ? 'Directorio de clientes, historial de pedidos y saldos.' : 'Directorio de clientes con su teléfono y talla habitual.'}
       primaryAction={<button type="button" className="button" onClick={() => { setError(''); setCreateOpen(true) }}>
         <Icon name="plus" />Nuevo cliente
       </button>}
       secondaryActions={extraActions}
     />
 
-    <div className="tab-bar" role="tablist" aria-label="Vistas de clientes">
+    {takesOrders && <div className="tab-bar" role="tablist" aria-label="Vistas de clientes">
       <button type="button" role="tab" className="tab-btn" aria-selected={vista === 'directory'}
         onClick={() => setParams({}, { replace: true })}>
         Directorio ({customers.length})
@@ -269,7 +271,7 @@ export function Customers({ customers, orders, add, extraActions = [] }: {
         onClick={() => setParams({ vista: 'por-cobrar' }, { replace: true })}>
         Cuentas por cobrar ({receivables.length})
       </button>
-    </div>
+    </div>}
 
     {vista === 'receivables' && <div className="kpi-grid" aria-label="Resumen de cuentas por cobrar">
       <KpiCard label="Saldo total por cobrar" value={money.format(totalReceivableCents / 100)} />
@@ -287,7 +289,7 @@ export function Customers({ customers, orders, add, extraActions = [] }: {
             value: query,
             onChange: setQuery,
           }}
-          filters={{
+          filters={!takesOrders ? undefined : {
             activeCount: onlyOwed ? 1 : 0,
             content: <label className="check-field">
               <input type="checkbox" checked={onlyOwed} onChange={(event) => setOnlyOwed(event.target.checked)} />
@@ -384,7 +386,7 @@ export function Customers({ customers, orders, add, extraActions = [] }: {
       title={currentRow?.customer.name ?? 'Cliente'}
       subtitle={currentRow?.customer.phone || 'Sin teléfono'}
       onClose={() => setDetailId(null)}
-      footer={currentRow && <Link className="button" to={`/pedidos/configurador?cliente=${encodeURIComponent(currentRow.customer.id)}`}>
+      footer={currentRow && takesOrders && <Link className="button" to={`/pedidos/configurador?cliente=${encodeURIComponent(currentRow.customer.id)}`}>
         <Icon name="plus" />Configurar pedido
       </Link>}
     >
@@ -392,11 +394,11 @@ export function Customers({ customers, orders, add, extraActions = [] }: {
         <dl className="client-facts">
           <div><dt>Teléfono</dt><dd>{currentRow.customer.phone || 'Sin registrar'}</dd></div>
           <div><dt>Talla habitual</dt><dd>{currentRow.customer.usualSize || 'Sin registrar'}</dd></div>
-          <div><dt>Pedidos</dt><dd>{currentRow.orders.length}</dd></div>
+          {takesOrders && <div><dt>Pedidos</dt><dd>{currentRow.orders.length}</dd></div>}
           {currentRow.owedCents > 0 && <div data-pending><dt>Saldo pendiente</dt><dd>{money.format(currentRow.owedCents / 100)}</dd></div>}
         </dl>
-        <h3>Historial de pedidos</h3>
-        {currentRow.orders.length > 0
+        {takesOrders && <h3>Historial de pedidos</h3>}
+        {!takesOrders ? null : currentRow.orders.length > 0
           ? <ul className="record-list">
             {currentRow.orders.map((order) => <li key={order.id} className="payment-entry">
               <div className="table-cell-stack">

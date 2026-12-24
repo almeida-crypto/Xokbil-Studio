@@ -1,6 +1,6 @@
 # Estado del proyecto
 
-Corte al 30 de noviembre de 2026. Este documento resume lo que ya funciona en Xokbil Studio, cómo se verificó y lo que falta para cerrar el MVP.
+Corte al 23 de diciembre de 2026. Este documento resume lo que ya funciona en Xokbil Studio, cómo se verificó y lo que falta para cerrar el MVP.
 
 ## Resumen
 
@@ -75,6 +75,28 @@ El 28 de noviembre también se recorrió el flujo completo en la web con las tre
 | 30 nov 2026 | PR #12: registro de correcciones de inventario con motivo, autor y fecha (A5). PR #13: logo oficial. |
 | 1 dic 2026 | Lectura de archivos `.DST`: dibujo del bordado, bloques de color, hilo por bloque en configurador y ficha, y diseño real a tamaño sobre la guayabera con acercamiento. |
 | 3 dic 2026 | PR #27: intro animado del emblema en punto de cruz, sección «Puntada por puntada» y «Hecho para Tekit». La publicación pasa a Vercel (https://xokbil-studio.vercel.app) porque el plan gratuito de Netlify pausó los despliegues al agotar sus créditos del mes. |
+| 23 dic 2026 | Se aprueba la ampliación del proyecto: negocios que revenden, catálogo público, cuentas de cliente, app Android y anticipos. Vite pasa a 6.4.6 por una alerta de seguridad que solo afectaba al servidor de desarrollo. |
+| 23 dic 2026 | Tiendas que revenden, catálogo público, cuentas de cliente, diseñador, apartados, mayoreo, anticipo con comprobante, calificaciones, app instalable y proyecto Android. |
+
+## Pendiente importante: guayabera realista en 3D
+
+**Pospuesto al regreso a clases por decisión del equipo.** Es el atractivo principal del proyecto: que el cliente vea su guayabera de forma realista antes de pedirla. Hoy la vista es un dibujo plano, con sombras fijas y sin textura de tela.
+
+**Qué se quiere lograr:**
+- Un modelo 3D que se gira y se acerca, con cuellos, mangas y bolsas intercambiables.
+- Textura de lino o algodón, alforzas con relieve y colores de las telas del taller.
+- El bordado generado desde el archivo `.DST`, puntada por puntada y con los hilos elegidos.
+- El dibujo actual se conserva para fichas técnicas, impresión y celulares lentos.
+
+**Qué falta para empezar:**
+
+| Necesidad | Quién | Detalle |
+| --- | --- | --- |
+| Fotos de una guayabera real | Integrante del equipo que vive en Tekit | Frente, espalda, cuello, puño, alforzas, bolsa y tela de cerca, con luz pareja. |
+| Modelo base de camisa | Decisión de todo el equipo | Cuesta de 12 a 19 USD aproximadamente. Antes de comprarlo, confirmar que la licencia permita mostrarlo en una web. El repositorio es público, así que el archivo original no debe subirse si la licencia lo prohíbe. |
+| Blender | Desarrollo | Gratuito; para separar piezas, preparar texturas y exportar a GLB. |
+
+**Primer paso al retomarlo:** un prototipo local con una sola guayabera, cambio de tela y un bordado real, para que el equipo decida antes de construir el resto.
 
 ## Pendientes en orden propuesto
 
@@ -83,7 +105,10 @@ El 28 de noviembre también se recorrió el flujo completo en la web con las tre
 3. **Cargar los archivos reales de bordado** (imagen y `.DST`) de cada diseño desde Inventario, por ejemplo las tiras Meridana y 301 y la estrella que compartió el taller de Tekit.
 4. **Metraje y costo** a partir del patronaje validado.
 5. **Contraseñas filtradas:** si el proyecto pasa al plan Pro de Supabase, activar **Prevent use of leaked passwords** en **Authentication → Sign In / Providers → Email**. El plan gratuito no lo permite.
-6. **Proteger `main`:** en GitHub, exigir que la revisión automática pase antes de fusionar un pull request.
+6. **Publicar en Google Play** siguiendo [android.md](android.md): firma, huella en `assetlinks.json` y prueba cerrada.
+7. **Avisos al cliente y al negocio** (correo o notificación) cuando cambia una solicitud. Hoy se consultan dentro de la app.
+8. **Pago del anticipo en línea** (por ejemplo, Mercado Pago). Requiere un plan de hospedaje que permita uso comercial.
+9. **Proteger `main`:** en GitHub, exigir que la revisión automática pase antes de fusionar un pull request.
 
 ## Datos de prueba que se conservan
 

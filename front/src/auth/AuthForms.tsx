@@ -779,9 +779,9 @@ export function RecoveryPasswordForm({
         <Icon name="check" />
         <span>Contraseña actualizada</span>
       </p>
-      <p className="secondary-text">Entrando a tu taller…</p>
+      <p className="secondary-text">Entrando a tu cuenta…</p>
       <button type="button" className="button" onClick={onDone}>
-        Entrar al taller
+        Continuar
       </button>
     </div>
   }

@@ -39,7 +39,13 @@ do $$
 begin
   if has_table_privilege(current_user, 'public.workshops', 'select')
      or has_any_column_privilege(current_user, 'public.customers', 'select, insert')
-     or has_schema_privilege(current_user, 'workshop_private', 'usage') then
+     -- El catálogo público usa tres funciones de lectura; nada más del esquema privado queda abierto.
+     or exists (select 1 from pg_class c where c.relnamespace = 'workshop_private'::regnamespace and c.relkind in ('r','v','m','S')
+       and (c.relkind = 'S' and has_sequence_privilege(current_user, c.oid, 'usage')
+         or c.relkind <> 'S' and has_any_column_privilege(current_user, c.oid, 'select, insert, update')))
+     or exists (select 1 from pg_proc p where p.pronamespace = 'workshop_private'::regnamespace
+       and has_function_privilege(current_user, p.oid, 'execute')
+       and p.proname not in ('public_shops', 'public_shop', 'public_shop_materials')) then
     raise exception 'El rol anónimo recibió permisos del taller';
   end if;
 end;

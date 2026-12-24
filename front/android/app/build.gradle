@@ -1,0 +1,56 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Dirección publicada. Es lo único que cambia si la web se muda a otro dominio.
+def webHost = 'xokbil-studio.vercel.app'
+
+// Firma de publicación: los datos viven en keystore.properties, fuera de Git (ver docs/android.md).
+def signing = new Properties()
+def signingFile = rootProject.file('keystore.properties')
+if (signingFile.exists()) signingFile.withInputStream { signing.load(it) }
+
+android {
+    namespace = 'com.xokbilstudio.app'
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId = 'com.xokbilstudio.app'
+        minSdk = 24
+        targetSdk = 36
+        versionCode = 1
+        versionName = '1.0.0'
+        manifestPlaceholders = [webHost: webHost]
+        resValue 'string', 'web_url', "https://${webHost}/"
+        resValue 'string', 'asset_statements',
+            "[{\\\"relation\\\":[\\\"delegate_permission/common.handle_all_urls\\\"],\\\"target\\\":{\\\"namespace\\\":\\\"web\\\",\\\"site\\\":\\\"https://${webHost}\\\"}}]"
+    }
+
+    buildFeatures {
+        resValues = true
+    }
+
+    signingConfigs {
+        if (signingFile.exists()) {
+            release {
+                storeFile = rootProject.file(signing['storeFile'])
+                storePassword = signing['storePassword']
+                keyAlias = signing['keyAlias']
+                keyPassword = signing['keyPassword']
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled = true
+            shrinkResources = true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+            if (signingFile.exists()) signingConfig = signingConfigs.release
+        }
+    }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.8.0'
+}

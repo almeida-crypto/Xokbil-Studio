@@ -5,7 +5,7 @@ import { fitsBusiness, type BusinessKind } from '../domain/shops'
 import { BottomSheet } from '../ui/BottomSheet'
 import { ThemeToggle } from '../ui/ThemeToggle'
 import { Greca, Icon, type IconName } from '../ui/visuals'
-import { XokbilEmblem } from '../ui/XokbilEmblem'
+import { StitchedEmblem } from '../ui/XokbilEmblem'
 
 export type NavLinkItem = {
   to: string
@@ -360,7 +360,7 @@ export function WorkshopShell({
     <header className="app-header">
       <Link to="/" className="brand" aria-label="Xokbil Studio, inicio">
         <Greca className="brand-greca" />
-        <XokbilEmblem className="brand-emblem" stitch />
+        <StitchedEmblem className="brand-emblem" />
         <span className="brand-wordmark" aria-hidden="true">Xokbil Studio</span>
         <span className="brand-name">Xokbil Studio<span className="brand-status">{label}</span></span>
       </Link>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   LIVE_SHEET_INTERVAL_MS,
   LIVE_SHEET_REDUCED_STAGE_INDEX,
@@ -26,6 +26,23 @@ const demoEmbroideries = [
   },
 ]
 
+/** No cambia con la etapa: al ser siempre el mismo elemento, React no vuelve a dibujar la prenda. */
+const demoGarment = <Garment
+  back={false}
+  garment="Guayabera tradicional"
+  collar="Camisero"
+  sleeve="Corta"
+  pockets="4 bolsas"
+  frontPleats={10}
+  backPleats={0}
+  pleatWidth={0.5}
+  pleatGap={0.3}
+  fabric="Lino blanco"
+  fabricColor="#F7F4EC"
+  animated={false}
+  embroideries={demoEmbroideries}
+/>
+
 function prefersReducedMotion(): boolean {
   return typeof window !== 'undefined'
     && typeof window.matchMedia === 'function'
@@ -36,15 +53,18 @@ function prefersReducedMotion(): boolean {
 export function LiveOrderSheet({ compact = false }: { compact?: boolean }) {
   const [stageIndex, setStageIndex] = useState(() => (prefersReducedMotion() ? LIVE_SHEET_REDUCED_STAGE_INDEX : 0))
 
+  const sheetRef = useRef<HTMLDivElement>(null)
+
   useEffect(() => {
     if (prefersReducedMotion()) {
       setStageIndex(LIVE_SHEET_REDUCED_STAGE_INDEX)
       return
     }
     let timer: number | undefined
+    let onScreen = true
 
     function start() {
-      if (timer !== undefined || document.hidden) return
+      if (timer !== undefined || document.hidden || !onScreen) return
       timer = window.setInterval(() => {
         setStageIndex((prev) => nextLiveStageIndex(prev))
       }, LIVE_SHEET_INTERVAL_MS)
@@ -63,9 +83,16 @@ export function LiveOrderSheet({ compact = false }: { compact?: boolean }) {
     }
 
     start()
+    const observer = typeof IntersectionObserver === 'function' ? new IntersectionObserver(([entry]) => {
+      onScreen = entry.isIntersecting
+      if (onScreen) start()
+      else stop()
+    }) : null
+    if (sheetRef.current) observer?.observe(sheetRef.current)
     document.addEventListener('visibilitychange', onVisibilityChange)
     return () => {
       stop()
+      observer?.disconnect()
       document.removeEventListener('visibilitychange', onVisibilityChange)
     }
   }, [])
@@ -73,6 +100,7 @@ export function LiveOrderSheet({ compact = false }: { compact?: boolean }) {
   const active = LIVE_SHEET_STAGES[stageIndex]
 
   return <div
+    ref={sheetRef}
     className={`live-sheet${compact ? ' live-sheet-compact' : ''}`}
     aria-label={`Ficha ilustrativa TK-2026-042, Guayabera tradicional talla 40, etapa actual ${active.label}`}
   >
@@ -88,21 +116,7 @@ export function LiveOrderSheet({ compact = false }: { compact?: boolean }) {
 
     <div className="live-sheet-body">
       <div className="live-sheet-preview" aria-hidden="true">
-        <Garment
-          back={false}
-          garment="Guayabera tradicional"
-          collar="Camisero"
-          sleeve="Corta"
-          pockets="4 bolsas"
-          frontPleats={10}
-          backPleats={0}
-          pleatWidth={0.5}
-          pleatGap={0.3}
-          fabric="Lino blanco"
-          fabricColor="#F7F4EC"
-          animated={false}
-          embroideries={demoEmbroideries}
-        />
+        {demoGarment}
       </div>
 
       {!compact && <div className="live-sheet-specs">

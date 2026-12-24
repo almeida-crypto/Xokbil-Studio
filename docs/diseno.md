@@ -63,8 +63,9 @@ El tema sigue por defecto la preferencia del sistema operativo y puede alternars
 
 | Componente | Archivo | Propósito |
 | --- | --- | --- |
-| `PageHeader` | [`PageHeader.tsx`](../front/src/ui/PageHeader.tsx) | Encabezado de página con título `h1`, subtítulo y acciones principales. |
-| `KpiCard` | [`KpiCard.tsx`](../front/src/ui/KpiCard.tsx) | Indicador numérico compacto para panel de inicio y reportes. |
+| `PageHeader` | [`PageHeader.tsx`](../front/src/ui/PageHeader.tsx) | Encabezado de página con título `h1`, subtítulo y acciones principales. La variante `hero` (usada en Inicio) agrega saludo (`kicker`) y el emblema bordándose (`art`) sobre una banda verde bosque. |
+| `KpiCard` | [`KpiCard.tsx`](../front/src/ui/KpiCard.tsx) | Indicador numérico compacto para panel de inicio y reportes, con ícono opcional y flecha cuando es enlace. Con un valor numérico y `format`, el número cuenta hasta su valor. |
+| `CountUp` + `useInView` | [`CountUp.tsx`](../front/src/ui/CountUp.tsx), [`useInView.ts`](../front/src/ui/useInView.ts) | Número que cuenta al aparecer en pantalla (el lector de pantalla recibe solo el valor final) y detección de visibilidad para animar gráficas una sola vez. |
 | `DataToolbar` | [`DataToolbar.tsx`](../front/src/ui/DataToolbar.tsx) | Barra de búsqueda, filtros y acciones sobre listados. |
 | `DataTable` | [`DataTable.tsx`](../front/src/ui/DataTable.tsx) | Tabla adaptable (filas de 56 px en escritorio, tarjetas legibles en móvil). |
 | `Drawer` | [`Drawer.tsx`](../front/src/ui/Drawer.tsx) | Cajón lateral de 440 px para detalles, formularios de alta/ajuste y resúmenes. |
@@ -75,7 +76,7 @@ El tema sigue por defecto la preferencia del sistema operativo y puede alternars
 | `Garment` + `garmentShape` | [`Garment.tsx`](../front/src/ui/Garment.tsx) | Ilustración SVG paramétrica de guayabera, guayamisa y filipina con tela, cuello, manga, bolsas, alforzas y bordado a escala real. |
 | `DstPreview` | [`DstPreview.tsx`](../front/src/ui/DstPreview.tsx) | Decodificación en memoria, caché, renderizado SVG y descarga segura de archivos Tajima `.DST`. |
 | `ThemeToggle` | [`ThemeToggle.tsx`](../front/src/ui/ThemeToggle.tsx) | Selector cíclico Sistema / Claro / Oscuro. |
-| `WorkshopLogo` y `visuals` | [`WorkshopLogo.tsx`](../front/src/ui/WorkshopLogo.tsx), [`visuals.tsx`](../front/src/ui/visuals.tsx) | Logotipo oficial, greca decorativa e íconos SVG vectoriales unificados (20 × 20 px). |
+| `XokbilEmblem`, `XokbilLockup` y `visuals` | [`XokbilEmblem.tsx`](../front/src/ui/XokbilEmblem.tsx), [`visuals.tsx`](../front/src/ui/visuals.tsx) | Emblema vectorial en punto de cruz, `StitchedEmblem` (el mismo emblema bordándose puntada por puntada en un lienzo, con [`emblemCanvas.ts`](../front/src/ui/emblemCanvas.ts)), emblema con nombre para encabezados e impresos, greca decorativa e íconos SVG unificados (20 × 20 px). El favicon y los íconos de la app (`public/favicon.svg`, `public/icons/`) usan el mismo emblema. |
 | `useFloatingAlign` | [`useFloatingAlign.ts`](../front/src/ui/useFloatingAlign.ts) | Posicionamiento de paneles flotantes evitando desbordes fuera de la ventana. |
 
 ## 4. Menú y navegación por dispositivo
@@ -92,7 +93,13 @@ La carcasa [`WorkshopShell.tsx`](../front/src/app/WorkshopShell.tsx) adapta la n
 
 - **Objetivos táctiles:** mínimo `44 × 44 px` (`--touch: 44px`) en botones, enlaces de navegación, selectores e íconos accionables.
 - **Contraste y foco:** contraste WCAG 2.2 AA en ambos temas; anillo de foco visible de `3 px` (`--focus` sobre contenido y `--focus-on-nav` sobre navegación oscura) y enlace **Saltar al contenido** (`.skip-link`).
-- **Movimiento reducido:** `@media (prefers-reduced-motion: reduce)` desactiva animaciones de paneles, botones, esqueletos y transiciones de la ilustración de prenda.
+- **Movimiento:** las animaciones viven dentro de `@media (prefers-reduced-motion: no-preference)`: entrada en cascada de cada apartado, filas escalonadas, indicadores que cuentan, barras de gráficas que crecen, «Pedidos en el taller» por tramos y respuesta de botones y tarjetas al cursor. Con `prefers-reduced-motion: reduce` todo aparece directo en su estado final, igual que paneles, esqueletos y la ilustración de prenda.
+- **Rendimiento del movimiento:** el celular manda. Al agregar o cambiar una animación:
+  - Anima solo `transform` y `opacity`; nunca altos, anchos ni desenfoques durante el scroll.
+  - No guardes el avance del scroll en una variable CSS de un contenedor grande: obliga a recalcular todo su contenido en cada cuadro. Escribe el estilo directo en el elemento que se mueve.
+  - Muchas piezas que se mueven a la vez (como las puntadas del emblema) van en un `canvas`, no en cientos de elementos SVG.
+  - Los números que cuentan escriben su texto sin volver a renderizar React en cada cuadro.
+  - Lo que está fuera de pantalla no trabaja (`IntersectionObserver`), y en menos de 768 px las entradas son más cortas y sin escalonar filas.
 - **Impresión (`@media print`):** fuerza el esquema claro sobre fondo blanco, oculta cabeceras, menús y botones de pantalla, y soporta tres formatos dedicados:
   - **Ticket térmico de 80 mm** para ventas de mostrador.
   - **Hoja A4** para cotizaciones, fichas técnicas de producción y cortes del día.

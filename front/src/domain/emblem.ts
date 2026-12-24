@@ -81,6 +81,45 @@ function buildEmblemCells(): EmblemCell[] {
 
 export const EMBLEM_CELLS: readonly EmblemCell[] = buildEmblemCells()
 
+/** Dibujo completo de cada grupo en un solo trazo: tres elementos en lugar de uno por puntada. */
+export const EMBLEM_PATHS: Readonly<Record<EmblemCellKind, string>> = (() => {
+  const paths: Record<EmblemCellKind, string> = { band: '', petal: '', core: '' }
+  for (const { x, y, kind } of EMBLEM_CELLS) paths[kind] += `M${(x - 0.52).toFixed(2)} ${(y - 0.52).toFixed(2)}h1.04v1.04h-1.04z`
+  return paths
+})()
+
+export type StitchPose = { readonly opacity: number; readonly scale: number; readonly turn: number }
+
+const STITCH_MS = 340
+const stitchTiming: Readonly<Record<EmblemCellKind, { start: number; span: number }>> = {
+  core: { start: 0, span: 140 },
+  petal: { start: 140, span: 620 },
+  band: { start: 560, span: 760 },
+}
+/** Lo que tarda el emblema en bordarse completo. */
+export const STITCH_TOTAL_MS = 560 + 760 + STITCH_MS
+
+const clamp01 = (value: number) => Math.min(1, Math.max(0, value))
+const easeOut = (value: number) => 1 - (1 - value) ** 3
+
+/** Postura de una puntada a los `elapsed` milisegundos: aparece girada, crece de más y se asienta. */
+export function stitchPose({ kind, order }: Pick<EmblemCell, 'kind' | 'order'>, elapsed: number): StitchPose {
+  const { start, span } = stitchTiming[kind]
+  const time = clamp01((elapsed - start - order * span) / STITCH_MS)
+  if (time < 0.55) {
+    const part = easeOut(time / 0.55)
+    return { opacity: part, scale: 0.15 + part * 1.2, turn: (1 - part) * 45 }
+  }
+  return { opacity: 1, scale: 1.35 - easeOut((time - 0.55) / 0.45) * 0.35, turn: 0 }
+}
+
+/** Postura de una puntada en la sección que se borda con el scroll (avance de 0 a 1). */
+export function showcasePose({ kind, order }: Pick<EmblemCell, 'kind' | 'order'>, progress: number): StitchPose {
+  const start = kind === 'core' ? order * 0.05 : kind === 'petal' ? 0.06 + order * 0.38 : 0.46 + order * 0.46
+  const part = clamp01((progress - start) * 16)
+  return { opacity: part, scale: 0.25 + part * 0.75, turn: (1 - part) * 45 }
+}
+
 export const INTRO_SESSION_KEY = 'xokbil-intro-visto'
 
 /** El intro se muestra una vez por sesión y nunca con movimiento reducido. */

@@ -1,6 +1,6 @@
 // Trabajador de servicio de Xokbil Studio: abre la app sin conexión y acelera las visitas siguientes.
 // Solo guarda archivos públicos de la interfaz. Nunca toca Supabase ni guarda datos del negocio o del cliente.
-const cacheName = 'xokbil-interfaz-v1'
+const cacheName = 'xokbil-interfaz-v2'
 const maxFiles = 160
 
 self.addEventListener('install', (event) => {
@@ -39,7 +39,9 @@ self.addEventListener('fetch', (event) => {
   // Los archivos de /assets llevan su versión en el nombre: nunca cambian.
   if (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/icons/')) {
     event.respondWith(caches.match(request).then((saved) => saved ?? fetch(request).then((response) => {
-      if (response.ok) event.waitUntil(save(request, response.clone()))
+      // Un wifi con página de acceso responde HTML en lugar del archivo: eso no se guarda.
+      const isPage = (response.headers.get('content-type') ?? '').includes('text/html')
+      if (response.ok && !isPage) event.waitUntil(save(request, response.clone()))
       return response
     })))
   }

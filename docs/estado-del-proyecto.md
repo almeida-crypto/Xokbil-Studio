@@ -77,6 +77,7 @@ El 28 de noviembre también se recorrió el flujo completo en la web con las tre
 | 3 dic 2026 | PR #27: intro animado del emblema en punto de cruz, sección «Puntada por puntada» y «Hecho para Tekit». La publicación pasa a Vercel (https://xokbil-studio.vercel.app) porque el plan gratuito de Netlify pausó los despliegues al agotar sus créditos del mes. |
 | 23 dic 2026 | Se aprueba la ampliación del proyecto: negocios que revenden, catálogo público, cuentas de cliente, app Android y anticipos. Vite pasa a 6.4.6 por una alerta de seguridad que solo afectaba al servidor de desarrollo. |
 | 23 dic 2026 | Tiendas que revenden, catálogo público, cuentas de cliente, diseñador, apartados, mayoreo, anticipo con comprobante, calificaciones, app instalable y proyecto Android. |
+| 23 dic 2026 | Corrección: la app de Android se cerraba al abrir, y la web quedaba en blanco si una pestaña ya abierta pedía archivos de la versión anterior. Ahora se recarga sola y, si algo falla, muestra un mensaje con botón. |
 
 ## Pendiente importante: guayabera realista en 3D
 

@@ -30,7 +30,11 @@
     <title>Xokbil Studio</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Se ve solo mientras carga la app; así nunca aparece una página vacía. -->
+      <p style="margin: 0; padding: 40vh 24px 0; text-align: center; font: 600 16px system-ui, sans-serif">Abriendo Xokbil Studio…</p>
+    </div>
+    <noscript>Xokbil Studio necesita JavaScript para funcionar. Actívalo en tu navegador y recarga la página.</noscript>
     <script type="module" src="/front/src/main.tsx"></script>
   </body>
 </html>

@@ -12,6 +12,8 @@ La app de Android abre la web publicada a pantalla completa con el motor de Chro
 1. Abre la carpeta `front/android` en Android Studio.
 2. Elige un dispositivo y presiona **Run**.
 
+**Ábrela siempre después de cambiar algo:** compilar no basta. La primera versión compilaba, pero se cerraba al abrir porque faltaba declarar una pantalla que la librería exige.
+
 Mientras no exista el archivo `assetlinks.json` (paso 3 de abajo), la app muestra arriba la barra con la dirección. Es normal.
 
 ## Publicarla en Google Play

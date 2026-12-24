@@ -28,6 +28,24 @@ erDiagram
     fabrics ||--o{ order_garments : "tela"
     threads |o--o{ order_garments : "hilo"
     embroidery_designs |o--o{ order_garments : "bordado"
+    workshops ||--o{ workshop_invites : "invita"
+    workshops ||--o| workshop_settings : "configura"
+    workshops ||--o| price_lists : "tarifas"
+    workshops ||--o{ quotes : "cotiza"
+    customers |o--o{ quotes : "recibe"
+    orders |o--o{ quotes : "resulta de"
+    order_garments ||--o{ order_garment_embroideries : "bordados por zona"
+    embroidery_designs ||--o{ order_garment_embroideries : "diseño"
+    fabrics ||--o{ finished_garments : "tela"
+    embroidery_designs |o--o{ finished_garments : "bordado"
+    finished_garments ||--o{ finished_garment_movements : "movimientos"
+    customers |o--o{ counter_sales : "compra"
+    counter_sales ||--o{ counter_sale_lines : "incluye"
+    counter_sales ||--o{ counter_sale_payments : "se paga con"
+    finished_garments ||--o{ counter_sale_lines : "prenda vendida"
+    suppliers ||--o{ purchases : "surte"
+    purchases ||--o{ purchase_lines : "incluye"
+    workshops ||--o{ expenses : "gasta"
     fabrics |o--o{ garment_templates : "tela"
     threads |o--o{ garment_templates : "hilo"
     embroidery_designs |o--o{ garment_templates : "bordado"
@@ -185,6 +203,26 @@ Los importes se guardan en **centavos** (`integer`) para evitar errores de redon
 | `embroidery_designs` | Diseños de bordado con referencia visual y archivo `.DST`. | Clave única por taller. Las rutas de archivo se reservan para Supabase Storage. |
 | `garment_templates` | Plantillas del configurador, como **Clásica Tekit**. | `configuration` debe ser un objeto JSON. Tela, hilo y bordado son opcionales. |
 
+### Cotizaciones, prendas terminadas y ventas de mostrador
+
+| Tabla | Para qué sirve | Reglas |
+| --- | --- | --- |
+| `price_lists` | Tarifas y margen del taller para sugerir precios. | Una por taller. Importes en centavos ≥ 0 y margen de 0 a 300 %. |
+| `quotes` | Cotizaciones para clientes o prospectos. | Folio `COT-AAAA-NNN`. Lleva cliente registrado o prospecto con teléfono, nunca ambos. Solo una cotización aceptada guarda el folio del pedido. |
+| `finished_garments` | Prendas listas para vender, con código, talla, tela, precio y existencia. | Código único por taller y existencia ≥ 0. La existencia solo cambia con las funciones de venta y movimiento. |
+| `finished_garment_movements` | Historial de cada entrada y salida de prendas. | Guarda existencia anterior y nueva. `Ajuste` exige una nota. |
+| `counter_sales`, `counter_sale_lines`, `counter_sale_payments` | Venta de mostrador, sus prendas y sus pagos. | Folio `V-AAAA-NNN`, de 1 a 50 prendas y hasta 2 formas de pago. Una venta cancelada conserva motivo, autor y fecha. |
+
+### Compras, gastos y configuración
+
+| Tabla | Para qué sirve | Reglas |
+| --- | --- | --- |
+| `suppliers` | Proveedores del taller. | Se desactivan en lugar de borrarse. |
+| `purchases`, `purchase_lines` | Compras recibidas y sus líneas. | Folio `C-AAAA-NNN` y de 1 a 50 líneas sin repetir artículo. |
+| `expenses` | Gastos operativos. | Importe > 0. La categoría «Otro» exige nota. |
+| `workshop_settings` | Datos del ticket, vigencia de cotizaciones y mínimos de existencia. | Una fila por taller. |
+| `workshop_invites` | Códigos para invitar al equipo. | 8 caracteres, con vencimiento y de un solo uso. Solo los lee Administración. |
+
 ### Pedidos, pagos y producción
 
 | Tabla | Para qué sirve | Reglas |
@@ -192,6 +230,7 @@ Los importes se guardan en **centavos** (`integer`) para evitar errores de redon
 | `orders` | Pedido del cliente con su folio. | Folio único por taller (`TK-2026-001`, `TK-2026-002`…). Estado `draft`, `confirmed` o `cancelled`. |
 | `order_garments` | Prenda aprobada: tipo, talla, cantidad, precio, cuello, manga, bolsas, alforzas y bordado. | Cantidad y precio mayores que cero. Ancho de alforza > 0 y separación ≥ 0, con hasta tres decimales. Ubicación del bordado: `front-left`, `front-right` o `back`. |
 | `payments` | Anticipo y abonos. | Importe > 0. Un solo anticipo por pedido. `request_id` único: si la página reintenta, no se duplica el abono. |
+| `order_garment_embroideries` | Bordados de la prenda por zona, con repeticiones e hilos por bloque. | De 1 a 6 posiciones por prenda. |
 | `production_orders` | Etapa del pedido en el taller. | Una orden por pedido. Etapas: `pending`, `cutting`, `embroidery`, `assembly`, `ready`, `delivered`. |
 | `technical_sheets` | Ficha técnica con la especificación aprobada. | `snapshot` conserva la prenda tal como se aprobó. Revisión única por pedido. |
 
@@ -263,6 +302,12 @@ Los errores de negocio llegan en español y la página los muestra tal cual, por
 | `20261130212239_workshop_embroidery_files.sql` | Bucket `embroidery`, sus políticas, rutas de archivos de bordado y bordado aprobado en la ficha técnica. |
 | `20261201151127_workshop_embroidery_blocks.sql` | Datos del `.DST` en el bordado, hilos por bloque en la prenda y en la ficha, y validación en `confirm_order`. |
 | `20261130220311_workshop_inventory_log.sql` | Registro de correcciones de inventario, función `correct_workshop_stock` y fin de la edición directa de existencias. |
+| `20261201231620_workshop_embroidery_zones.sql` | Color real de telas e hilos y bordado por zonas en pedidos y ficha. |
+| `20261201231752_workshop_quotes_finished_garments.sql` | Lista de precios, cotizaciones, prendas terminadas y sus movimientos. |
+| `20261202232119_workshop_counter_sales_purchases_reports.sql` | Ventas de mostrador, proveedores, compras, gastos, preferencias y reportes. |
+| `20261203060504_workshop_access_invites.sql` | Registro de talleres (máximo 3 por cuenta) e invitaciones del equipo. |
+
+La referencia completa de funciones está en [contrato-api.md](contrato-api.md).
 
 ## Pruebas de la base de datos
 
@@ -276,5 +321,9 @@ Los archivos de `back/tests/sql/` se ejecutan en SQL Editor. Cada uno crea cuent
 | `supabase-a6-bloques.sql` | Bloques de color: datos del DST solo con archivo, un hilo del taller por bloque en orden, ficha con nombre y clave de cada hilo, diseños sin DST con un solo hilo y Producción de solo consulta. |
 | `supabase-a6.sql` | Archivos de bordado: carga solo por Administración con nombres permitidos, consulta para Mostrador y Producción, aislamiento entre talleres, rutas del mismo bordado y bordado aprobado en la ficha. |
 | `supabase-pedidos.sql` | Flujo de pedido con las funciones de la web: confirmación con anticipo y reintento, folio consecutivo, rechazos de datos inválidos, abonos sin duplicar ni exceder el saldo, avance por etapas, entrega bloqueada con saldo, liquidación, entrega y permisos de cada rol. |
+| `supabase-bordado-zonas.sql` | Bordado por zonas y colores de materiales. |
+| `supabase-cotizaciones.sql` | Cotizaciones, lista de precios y prendas terminadas. |
+| `supabase-fase4.sql` | Ventas de mostrador, compras, gastos, preferencias y reportes. |
+| `supabase-acceso.sql` | Registro de talleres, límite de 3 e invitaciones. |
 
-Las cinco pruebas pasaron el 30 de noviembre de 2026. El recorrido con las tres cuentas del equipo en la web se hizo el 28 de noviembre de 2026.
+Las primeras pruebas pasaron el 30 de noviembre de 2026. El recorrido con las tres cuentas del equipo en la web se hizo el 28 de noviembre de 2026.

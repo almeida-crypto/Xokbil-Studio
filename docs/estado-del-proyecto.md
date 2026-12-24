@@ -1,6 +1,6 @@
 # Estado del proyecto
 
-Corte al 30 de noviembre de 2026. Este documento resume lo que ya funciona en Xokbil Studio, cómo se verificó y lo que falta para cerrar el MVP.
+Corte al 23 de diciembre de 2026. Este documento resume lo que ya funciona en Xokbil Studio, cómo se verificó y lo que falta para cerrar el MVP.
 
 ## Resumen
 
@@ -75,6 +75,27 @@ El 28 de noviembre también se recorrió el flujo completo en la web con las tre
 | 30 nov 2026 | PR #12: registro de correcciones de inventario con motivo, autor y fecha (A5). PR #13: logo oficial. |
 | 1 dic 2026 | Lectura de archivos `.DST`: dibujo del bordado, bloques de color, hilo por bloque en configurador y ficha, y diseño real a tamaño sobre la guayabera con acercamiento. |
 | 3 dic 2026 | PR #27: intro animado del emblema en punto de cruz, sección «Puntada por puntada» y «Hecho para Tekit». La publicación pasa a Vercel (https://xokbil-studio.vercel.app) porque el plan gratuito de Netlify pausó los despliegues al agotar sus créditos del mes. |
+| 23 dic 2026 | Se aprueba la ampliación del proyecto: negocios que revenden, catálogo público, cuentas de cliente, app Android y anticipos. Vite pasa a 6.4.6 por una alerta de seguridad que solo afectaba al servidor de desarrollo. |
+
+## Pendiente importante: guayabera realista en 3D
+
+**Pospuesto al regreso a clases por decisión del equipo.** Es el atractivo principal del proyecto: que el cliente vea su guayabera de forma realista antes de pedirla. Hoy la vista es un dibujo plano, con sombras fijas y sin textura de tela.
+
+**Qué se quiere lograr:**
+- Un modelo 3D que se gira y se acerca, con cuellos, mangas y bolsas intercambiables.
+- Textura de lino o algodón, alforzas con relieve y colores de las telas del taller.
+- El bordado generado desde el archivo `.DST`, puntada por puntada y con los hilos elegidos.
+- El dibujo actual se conserva para fichas técnicas, impresión y celulares lentos.
+
+**Qué falta para empezar:**
+
+| Necesidad | Quién | Detalle |
+| --- | --- | --- |
+| Fotos de una guayabera real | Integrante del equipo que vive en Tekit | Frente, espalda, cuello, puño, alforzas, bolsa y tela de cerca, con luz pareja. |
+| Modelo base de camisa | Decisión de todo el equipo | Cuesta de 12 a 19 USD aproximadamente. Antes de comprarlo, confirmar que la licencia permita mostrarlo en una web. El repositorio es público, así que el archivo original no debe subirse si la licencia lo prohíbe. |
+| Blender | Desarrollo | Gratuito; para separar piezas, preparar texturas y exportar a GLB. |
+
+**Primer paso al retomarlo:** un prototipo local con una sola guayabera, cambio de tela y un bordado real, para que el equipo decida antes de construir el resto.
 
 ## Pendientes en orden propuesto
 

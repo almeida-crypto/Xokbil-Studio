@@ -1,7 +1,7 @@
 # ADR 0001 · Arquitectura `front → apis → Supabase` sin servidor propio
 
 - **Estado:** Aceptada
-- **Fecha:** 2026-11-28 (actualizada 2026-12-02)
+- **Fecha:** 2026-11-28 (actualizada 2026-12-23)
 
 ## Contexto
 
@@ -14,7 +14,7 @@ Xokbil Studio atiende la operación completa de un taller artesanal de guayabera
 ## Decisión
 
 1. **Sin servidor backend propio (`front → apis → Supabase`):**
-   - La interfaz web estática (React 19 + Vite + TypeScript) se publica en Netlify.
+   - La interfaz web estática (React 19 + Vite + TypeScript) se publica en Vercel desde el 3 de diciembre de 2026; antes, en Netlify.
    - Toda comunicación de red pasa por la capa `apis/`, que usa el cliente oficial de Supabase con la **clave publicable** (`VITE_SUPABASE_PUBLISHABLE_KEY`).
    - No existe un backend intermedio ni secretos en el cliente.
 
@@ -35,7 +35,7 @@ Xokbil Studio atiende la operación completa de un taller artesanal de guayabera
 ## Consecuencias
 
 ### Positivas
-- Costo operativo mínimo (Netlify + Supabase plan gratuito) y cero infraestructura de servidor que administrar.
+- Costo operativo mínimo (Vercel Hobby + Supabase plan gratuito) y cero infraestructura de servidor que administrar.
 - La seguridad no depende de la interfaz: incluso una llamada directa con `curl` y un JWT válido recibe exactamente los mismos límites de rol y taller.
 - Consistencia fuerte: pedidos, abonos, ventas, compras y ajustes de inventario nunca quedan a medias.
 - Toda la lógica crítica de permisos y transacciones se puede probar de forma determinista en [`back/tests/sql/`](../../back/tests/sql/) usando transacciones con `rollback`.

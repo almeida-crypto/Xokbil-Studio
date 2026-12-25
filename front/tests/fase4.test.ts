@@ -1,7 +1,7 @@
 // tests/fase4.test.ts
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { cartTotals, changeDue, stockLevel, validateCart, type CartLine } from '../src/domain/sales.ts'
+import { buildSalePayments, discountFrom, cartTotals, changeDue, stockLevel, validateCart, type CartLine } from '../src/domain/sales.ts'
 import { agingBucket } from '../src/domain/reports.ts'
 import { code128BValues, code128Svg } from '../src/domain/barcode.ts'
 import { toCsv } from '../src/domain/csv.ts'
@@ -103,4 +103,24 @@ test('CSV BOM, comas, comillas, saltos de línea y protección de fórmulas', ()
   assert.equal(result, '\uFEFF"Código","Nombre","Importe","Nota"\r\n"A,""1""","Lino\nblanco","-5","\'=1+2"\r\n')
   assert.equal(toCsv([{ value: ' +CMD' }, { value: null }], [{ header: 'Texto', value: row => row.value }]),
     '\uFEFF"Texto"\r\n"\' +CMD"\r\n""\r\n')
+})
+
+test('el cobro arma uno o dos pagos y exige que el efectivo alcance', () => {
+  const form = { split: false, method1: 'Efectivo', amount1: '', cash1: '', method2: 'Tarjeta', cash2: '' } as const
+  assert.deepEqual(buildSalePayments(0, form), [])
+  assert.deepEqual(buildSalePayments(10_000, form), [{ method: 'Efectivo', amountCents: 10_000, cashReceivedCents: 10_000 }])
+  assert.deepEqual(buildSalePayments(10_000, { ...form, method1: 'Transferencia' }), [{ method: 'Transferencia', amountCents: 10_000 }])
+  assert.match(String(buildSalePayments(10_000, { ...form, cash1: '99' })), /cubrir el total/)
+  assert.deepEqual(buildSalePayments(10_000, { ...form, split: true, amount1: '40', cash1: '50' }),
+    [{ method: 'Efectivo', amountCents: 4_000, cashReceivedCents: 5_000 }, { method: 'Tarjeta', amountCents: 6_000 }])
+  assert.match(String(buildSalePayments(10_000, { ...form, split: true, amount1: '100' })), /menor que el total/)
+})
+
+test('el descuento acepta pesos o porcentaje y rechaza lo que no es un número', () => {
+  assert.equal(discountFrom('', 'mxn', 10_000), 0)
+  assert.equal(discountFrom('12.50', 'mxn', 10_000), 1_250)
+  assert.equal(discountFrom('15', 'pct', 9_990), 1_499)
+  assert.equal(discountFrom('101', 'pct', 10_000), undefined)
+  assert.equal(discountFrom('-5', 'mxn', 10_000), undefined)
+  assert.equal(discountFrom('abc', 'pct', 10_000), undefined)
 })

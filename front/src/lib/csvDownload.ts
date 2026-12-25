@@ -1,5 +1,7 @@
 import { toCsv, type CsvColumn } from '../domain/csv'
 
+export { todayMerida } from './format'
+
 /** Descarga un archivo CSV UTF-8 con BOM generado por las reglas puras de dominio. */
 export function downloadCsv<Row>(filename: string, rows: readonly Row[], columns: readonly CsvColumn<Row>[]) {
   const csv = toCsv(rows, columns)
@@ -12,20 +14,6 @@ export function downloadCsv<Row>(filename: string, rows: readonly Row[], columns
   link.click()
   link.remove()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
-
-/** Fecha actual YYYY-MM-DD en zona horaria America/Merida. */
-export function todayMerida(reference: Date = new Date()): string {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'America/Merida',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(reference)
-  const year = parts.find((p) => p.type === 'year')?.value ?? '2026'
-  const month = parts.find((p) => p.type === 'month')?.value ?? '01'
-  const day = parts.find((p) => p.type === 'day')?.value ?? '01'
-  return `${year}-${month}-${day}`
 }
 
 /** Suma o resta días a una fecha calendario YYYY-MM-DD. */

@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState, type FormEvent } from 'react'
 import type { FinishedGarment } from '../../domain/finishedGarments'
 import { parseCents, type Customer } from '../../domain/orders'
-import { cartTotals, changeDue, validateCart, type CartLine } from '../../domain/sales'
+import { buildSalePayments, cartTotals, changeDue, discountFrom, validateCart, type CartLine } from '../../domain/sales'
 import { matchesSearch, money } from '../../lib/format'
 import { BottomSheet } from '../../ui/BottomSheet'
 import { EmptyState } from '../../ui/EmptyState'
@@ -82,17 +82,8 @@ export function Pos({
     [cartLines],
   )
 
-  const discountCents = useMemo(() => {
-    const trimmed = discountInput.trim()
-    if (!trimmed) return 0
-    if (discountMode === 'mxn') {
-      const parsed = parseCents(trimmed)
-      return parsed !== undefined && parsed >= 0 ? parsed : -1
-    }
-    const pct = Number(trimmed)
-    if (!Number.isFinite(pct) || pct < 0 || pct > 100) return -1
-    return Math.round((rawSubtotalCents * pct) / 100)
-  }, [discountInput, discountMode, rawSubtotalCents])
+  const discountCents = useMemo(() => discountFrom(discountInput, discountMode, rawSubtotalCents) ?? -1,
+    [discountInput, discountMode, rawSubtotalCents])
 
   const totals = useMemo(() => {
     if (!cartLines.length || discountCents < 0 || discountCents > rawSubtotalCents) {
@@ -160,41 +151,6 @@ export function Pos({
     processScannedCode(search, true)
   }
 
-  function buildPayments(): SalePaymentInput[] | string {
-    if (totals.total === 0) return []
-    if (!splitPayment) {
-      if (method1 === 'Efectivo') {
-        const received = cash1Input.trim() ? parseCents(cash1Input) : totals.total
-        if (received === undefined || received < totals.total) {
-          return 'El efectivo recibido debe cubrir el total de la venta.'
-        }
-        return [{ method: 'Efectivo', amountCents: totals.total, cashReceivedCents: received }]
-      }
-      return [{ method: method1, amountCents: totals.total }]
-    }
-    const part1 = parseCents(amount1Input)
-    if (!part1 || part1 <= 0 || part1 >= totals.total) {
-      return 'En pago dividido, captura un primer importe mayor que $0 y menor que el total.'
-    }
-    const part2 = totals.total - part1
-    const list: SalePaymentInput[] = []
-    if (method1 === 'Efectivo') {
-      const rec1 = cash1Input.trim() ? parseCents(cash1Input) : part1
-      if (rec1 === undefined || rec1 < part1) return 'El efectivo recibido del pago 1 debe cubrir su importe.'
-      list.push({ method: 'Efectivo', amountCents: part1, cashReceivedCents: rec1 })
-    } else {
-      list.push({ method: method1, amountCents: part1 })
-    }
-    if (method2 === 'Efectivo') {
-      const rec2 = cash2Input.trim() ? parseCents(cash2Input) : part2
-      if (rec2 === undefined || rec2 < part2) return 'El efectivo recibido del pago 2 debe cubrir su importe.'
-      list.push({ method: 'Efectivo', amountCents: part2, cashReceivedCents: rec2 })
-    } else {
-      list.push({ method: method2, amountCents: part2 })
-    }
-    return list
-  }
-
   async function handleCharge(event: FormEvent) {
     event.preventDefault()
     if (charging) return
@@ -208,7 +164,9 @@ export function Pos({
       setError('Revisa el descuento: debe ser positivo y no superar el subtotal.')
       return
     }
-    const payments = buildPayments()
+    const payments = buildSalePayments(totals.total, {
+      split: splitPayment, method1, amount1: amount1Input, cash1: cash1Input, method2, cash2: cash2Input,
+    })
     if (typeof payments === 'string') {
       setError(payments)
       return

@@ -23,6 +23,19 @@ export async function signInWithGoogle(client: SupabaseClient) {
   return { ok: !error, errorCode: error?.code }
 }
 
+/** Dirección de Google para abrirla en el navegador del celular; al terminar regresa a `redirectTo`. */
+export async function googleSignInUrl(client: SupabaseClient, redirectTo: string): Promise<string> {
+  const { data, error } = await client.auth.signInWithOAuth({ provider: 'google', options: { redirectTo, skipBrowserRedirect: true } })
+  if (error || !data.url) throw error ?? new Error('No se obtuvo la dirección de Google.')
+  return data.url
+}
+
+/** Cambia el código de un solo uso que devuelve Google por la sesión. */
+export async function finishGoogleSignIn(client: SupabaseClient, code: string) {
+  const { error } = await client.auth.exchangeCodeForSession(code)
+  if (error) throw error
+}
+
 export async function signUpWithEmail(
   client: SupabaseClient,
   { fullName, email, password, redirectTo }: {
@@ -127,6 +140,13 @@ export async function loadUserMemberships(
 export async function loadCurrentUserEmail(client: SupabaseClient): Promise<string> {
   const { data } = await client.auth.getUser()
   return data.user?.email ?? 'Sin correo'
+}
+
+/** Nombre con el que se creó la cuenta (por correo o Google), sin consultar la red. */
+export async function loadAccountName(client: SupabaseClient): Promise<string> {
+  const { data } = await client.auth.getSession()
+  const name: unknown = data.session?.user.user_metadata?.full_name
+  return typeof name === 'string' ? name.trim() : ''
 }
 
 export type PasswordUpdateOutcome =

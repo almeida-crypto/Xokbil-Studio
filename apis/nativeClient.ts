@@ -13,6 +13,6 @@ export function createNativeClient(url: string | undefined, key: string | undefi
     throw new Error('Configuración incompleta')
   }
   return createClient(url, key, {
-    auth: { storage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
+    auth: { storage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, flowType: 'pkce' },
   })
 }

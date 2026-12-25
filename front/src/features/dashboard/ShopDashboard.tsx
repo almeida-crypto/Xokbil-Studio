@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { greetingFor } from '../../domain/greeting'
+import type { PendingTask, TodaySale } from '../../domain/pending'
 import { money } from '../../lib/format'
 import { DataTable, type DataTableColumn } from '../../ui/DataTable'
 import { EmptyState } from '../../ui/EmptyState'
@@ -7,9 +8,7 @@ import { KpiCard } from '../../ui/KpiCard'
 import { PageHeader } from '../../ui/PageHeader'
 import { Icon } from '../../ui/visuals'
 import { StitchedEmblem } from '../../ui/XokbilEmblem'
-import { TasksCard, type PendingTask } from './Dashboard'
-
-export type TodaySale = { folio: string; createdAt: string; totalCents: number }
+import { TasksCard } from './Dashboard'
 
 const dateFmt = new Intl.DateTimeFormat('es-MX', { dateStyle: 'long' })
 const timeFmt = new Intl.DateTimeFormat('es-MX', { timeStyle: 'short', timeZone: 'America/Merida' })

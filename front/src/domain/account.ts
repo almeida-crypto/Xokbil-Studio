@@ -174,7 +174,7 @@ export function signInErrorInfo(code?: string): { message: string; unconfirmed: 
 
 export function otpErrorMessage(code?: string): string {
   if (code === 'otp_expired') {
-    return 'El código venció. Pulsa «Reenviar código» para recibir uno nuevo.'
+    return 'El código no coincide o ya venció. Revísalo o pulsa «Reenviar código» para recibir otro.'
   }
   if (code === 'over_request_rate_limit' || code === 'over_email_send_rate_limit') {
     return 'Hubo demasiados intentos. Espera unos minutos antes de volver a intentarlo.'

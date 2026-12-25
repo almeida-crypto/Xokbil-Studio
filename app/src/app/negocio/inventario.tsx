@@ -69,7 +69,7 @@ function GarmentSheet({ item, onClose }: { item: FinishedGarment; onClose: () =>
 function MaterialSheet({ kind, item, onClose }: { kind: StockKind; item: InventoryItem; onClose: () => void }) {
   const { id: workshop } = useWorkshop()
   const current = inventoryStock(kind, item) ?? 0
-  const [stock, setStock] = useState(String(current))
+  const [stock, setStock] = useState('')
   const [reason, setReason] = useState<string>('')
   const [note, setNote] = useState('')
   const { pending, error, setError, run } = useAction()
@@ -91,7 +91,7 @@ function MaterialSheet({ kind, item, onClose }: { kind: StockKind; item: Invento
 
   return <Sheet open title={item.name} onClose={onClose}>
     <AppText>{item.code} · {amount(kind, current)} en existencia</AppText>
-    <Field label={kind === 'fabrics' ? 'Metros contados' : 'Carretes contados'} value={stock} onChangeText={setStock} keyboardType={kind === 'fabrics' ? 'decimal-pad' : 'number-pad'} selectTextOnFocus />
+    <Field label={kind === 'fabrics' ? 'Metros contados' : 'Carretes contados'} value={stock} onChangeText={setStock} keyboardType={kind === 'fabrics' ? 'decimal-pad' : 'number-pad'} placeholder={String(current)} />
     <Choices label="Motivo" options={plain(adjustmentReasons)} value={reason as (typeof adjustmentReasons)[number] | ''} onChange={setReason} />
     <Field label={reason === 'Otro' ? 'Detalle' : 'Detalle (opcional)'} value={note} onChangeText={setNote} maxLength={200} />
     <Notice text={error} />

@@ -21,3 +21,9 @@ docs/entregas/
 
 # Contexto interno con datos de contacto del equipo
 docs/CONTEXTO_PROYECTO.md
+
+# App nativa: Expo genera estas carpetas a partir de app/app.json
+app/.expo/
+app/android/
+app/ios/
+app/dist/

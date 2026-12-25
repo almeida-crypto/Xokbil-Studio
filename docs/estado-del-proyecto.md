@@ -1,6 +1,6 @@
 # Estado del proyecto
 
-Corte al 23 de diciembre de 2026. Este documento resume lo que ya funciona en Xokbil Studio, cómo se verificó y lo que falta para cerrar el MVP.
+Corte al 25 de diciembre de 2026. Este documento resume lo que ya funciona en Xokbil Studio, cómo se verificó y lo que falta para cerrar el MVP.
 
 ## Resumen
 
@@ -83,6 +83,7 @@ El 28 de noviembre también se recorrió el flujo completo en la web con las tre
 | 23 dic 2026 | Tiendas que revenden, catálogo público, cuentas de cliente, diseñador, apartados, mayoreo, anticipo con comprobante, calificaciones, app instalable y proyecto Android. |
 | 23 dic 2026 | Corrección: la app de Android se cerraba al abrir, y la web quedaba en blanco si una pestaña ya abierta pedía archivos de la versión anterior. Ahora se recarga sola y, si algo falla, muestra un mensaje con botón. |
 | 23 dic 2026 | Rendimiento en celular: el emblema se dibuja en un lienzo, el scroll solo mueve lo que cambia, la presentación se arma por partes y las entradas son más cortas en pantallas chicas. |
+| 25 dic 2026 | Primera versión de la app nativa en `app/` (React Native y Expo): tiendas, catálogo de cada tienda, detalle de la prenda e inicio de sesión con correo. Comparte consultas y reglas con la web. |
 
 ## Pendiente importante: guayabera realista en 3D
 

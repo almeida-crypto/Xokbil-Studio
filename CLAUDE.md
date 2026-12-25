@@ -14,6 +14,7 @@ Este archivo reúne las normas obligatorias de trabajo para quienes desarrollan 
 - Solo `apis/` crea consultas a Supabase. Ningún archivo de `front/` usa `client.from`, `client.rpc`, `client.storage` ni `client.auth`.
 - `apis/` puede importar **solo tipos** (`import type`) de `front/src/domain/`; nunca componentes, páginas ni valores en tiempo de ejecución.
 - `back/` no importa código de `front/` ni de `apis/`.
+- `app/` (app nativa) importa `apis/` y solo las reglas puras de `front/src/` (`domain/`, `lib/format.ts` y `ui/garmentShape.ts`); nunca consulta Supabase directo. Nadie importa `app/`.
 
 ## Flujo de Git y revisión
 

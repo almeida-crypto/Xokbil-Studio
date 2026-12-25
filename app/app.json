@@ -1,0 +1,52 @@
+{
+  "expo": {
+    "name": "Xokbil Studio",
+    "slug": "xokbil-studio",
+    "version": "0.1.0",
+    "scheme": "xokbil",
+    "orientation": "portrait",
+    "icon": "./assets/icono.png",
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#F6F4EF",
+    "android": {
+      "package": "com.xokbilstudio.app",
+      "versionCode": 1,
+      "allowBackup": false,
+      "permissions": [],
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ],
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icono-frente.png",
+        "backgroundColor": "#142B25"
+      }
+    },
+    "plugins": [
+      "expo-router",
+      "expo-image",
+      [
+        "expo-font",
+        {
+          "fonts": [
+            "node_modules/@expo-google-fonts/fraunces/700Bold/Fraunces_700Bold.ttf"
+          ]
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/icono-frente.png",
+          "imageWidth": 220,
+          "backgroundColor": "#142B25"
+        }
+      ],
+      "expo-system-ui",
+      "./plugins/rutas-largas-windows"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

@@ -84,6 +84,8 @@ El 28 de noviembre también se recorrió el flujo completo en la web con las tre
 | 23 dic 2026 | Corrección: la app de Android se cerraba al abrir, y la web quedaba en blanco si una pestaña ya abierta pedía archivos de la versión anterior. Ahora se recarga sola y, si algo falla, muestra un mensaje con botón. |
 | 23 dic 2026 | Rendimiento en celular: el emblema se dibuja en un lienzo, el scroll solo mueve lo que cambia, la presentación se arma por partes y las entradas son más cortas en pantallas chicas. |
 | 25 dic 2026 | Primera versión de la app nativa en `app/` (React Native y Expo): tiendas, catálogo de cada tienda, detalle de la prenda e inicio de sesión con correo. Comparte consultas y reglas con la web. |
+| 25 dic 2026 | App nativa 0.2: cuenta completa (código por correo y Google), recorrido del cliente (diseñar, apartar, mayoreo, comprobante y opinión) y lo diario del negocio (inicio, venta con escáner, pedidos, producción, solicitudes, inventario y catálogo). El cobro y los pendientes de Inicio pasaron a reglas compartidas con la web. |
+| 25 dic 2026 | Corrección preparada, **sin aplicar en la base real**: quien ya recibió un diseño a medida no podía eliminar su cuenta. Migración `20261225230000_client_account_deletion_delivered.sql`. |
 
 ## Pendiente importante: guayabera realista en 3D
 
@@ -112,8 +114,8 @@ El 28 de noviembre también se recorrió el flujo completo en la web con las tre
 3. **Cargar los archivos reales de bordado** (imagen y `.DST`) de cada diseño desde Inventario, por ejemplo las tiras Meridana y 301 y la estrella que compartió el taller de Tekit.
 4. **Metraje y costo** a partir del patronaje validado.
 5. **Contraseñas filtradas:** si el proyecto pasa al plan Pro de Supabase, activar **Prevent use of leaked passwords** en **Authentication → Sign In / Providers → Email**. El plan gratuito no lo permite.
-6. **Publicar en Google Play** siguiendo [android.md](android.md): firma, huella en `assetlinks.json` y prueba cerrada.
-7. **Avisos al cliente y al negocio** (correo o notificación) cuando cambia una solicitud. Hoy se consultan dentro de la app.
+6. **Publicar en Google Play:** decidir si se sube la [app nativa](app-nativa.md) o la que abre la web ([android.md](android.md)), firmarla y hacer la prueba cerrada.
+7. **Avisos al cliente y al negocio** (correo o notificación en la app nativa) cuando cambia una solicitud. Hoy se consultan dentro de la app.
 8. **Pago del anticipo en línea** (por ejemplo, Mercado Pago). Requiere un plan de hospedaje que permita uso comercial.
 9. **Proteger `main`:** en GitHub, exigir que la revisión automática pase antes de fusionar un pull request.
 

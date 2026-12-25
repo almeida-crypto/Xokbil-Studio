@@ -1,11 +1,11 @@
 import { memo } from 'react'
-import Svg, { Circle, ClipPath, Defs, Ellipse, G, Line, LinearGradient, Path, Pattern, Stop } from 'react-native-svg'
+import Svg, { Circle, ClipPath, Defs, Ellipse, G, Line, LinearGradient, Path, Pattern, Rect, Stop } from 'react-native-svg'
 import {
-  collarPieces, fabricTone, garmentShape, motifKind, motifSpot, pleatPositions, pocketAreas, sleeveShape, threadTone, type Tone,
+  collarPieces, fabricTone, garmentShape, motifKind, pleatPositions, pocketAreas, sleeveShape, threadTone, zoneArea,
+  type EmbroideryArea, type EmbroideryZone, type ThreadTone, type Tone,
 } from '../../../front/src/ui/garmentShape'
 
 const mirror = 'translate(300 0) scale(-1 1)'
-const thread = threadTone()
 
 function Button({ x, y, r = 2.1 }: { x: number; y: number; r?: number }) {
   return <>
@@ -21,7 +21,7 @@ function Piece({ d, fill, tone }: { d: string; fill: string; tone: Tone }) {
   </>
 }
 
-function Motif({ design }: { design: string }) {
+function Motif({ design, thread }: { design: string; thread: ThreadTone }) {
   const kind = motifKind(design)
   if (kind === 'greca') {
     return <Path d="M-14 7H-2V-5H-10V3H-6V-1M2 7H14V-5H6V3H10V-1" stroke={thread.fill} strokeWidth={2.2} strokeLinecap="square" />
@@ -32,11 +32,13 @@ function Motif({ design }: { design: string }) {
       <Path d="M-1-2C-4-10-10-12-13-11-9-6-6-3-1-1Z" />
       <Path d="M-9 2-15 7-12 1-16-1Z" />
       <Circle cx={17} cy={-7} r={2.4} />
+      <Path d="M17-4.5V3" fill="none" />
     </G>
   }
   return <G fill={thread.fill} stroke={thread.line} strokeWidth={0.6}>
     {[0, 72, 144, 216, 288].map((angle) => <Ellipse key={angle} cx={0} cy={-5.2} rx={2.9} ry={5} transform={`rotate(${angle})`} />)}
     <Circle r={2.3} fill="#e2b04a" />
+    <Path d="M2 9C7 8 10 11 11 14 7 14 4 12 2 9ZM-2 9C-7 8-10 11-11 14-7 14-4 12-2 9Z" />
   </G>
 }
 
@@ -55,23 +57,59 @@ function pathBox(d: string) {
   return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y }
 }
 
-export type GarmentLook = { garment: string; collar: string; sleeve: string; fabricName: string; colorHex?: string; designName?: string }
+export type GarmentEmbroidery = { zone: EmbroideryZone; design: string; thread: ThreadTone; repeat: number; mirror: boolean }
+export type GarmentLook = {
+  garment: string; collar: string; sleeve: string; fabricName: string; colorHex?: string
+  back?: boolean; pockets?: string
+  pleats?: { front: number; back: number; width: number; gap: number }
+  embroideries?: readonly GarmentEmbroidery[]
+}
 
-/** Frente de la prenda dibujado con la misma geometría que la web (`garmentShape.ts`). */
-export const Garment = memo(function Garment({ garment, collar, sleeve, fabricName, colorHex, designName }: GarmentLook) {
+/** Un bordado repetido a lo largo de su zona, recortado a la pieza donde va cosido. */
+function ZoneStitches({ item, area, id }: { item: GarmentEmbroidery; area: EmbroideryArea; id: string }) {
+  const { x, y, width, height, horizontal } = area
+  const repeat = Math.max(1, Math.min(20, Math.floor(item.repeat) || 1))
+  const slot = { width: horizontal ? width / repeat : width, height: horizontal ? height : height / repeat }
+  const scale = Math.min(slot.width * 0.96 / (horizontal ? 32 : 38), slot.height * 0.96 / (horizontal ? 38 : 32), 1.2)
+  const piece = item.zone === 'collar' ? 'collar' : item.zone === 'cuffs' ? 'cuffs' : 'body'
+  return <G clipPath={`url(#${piece})`}>
+    <Defs><ClipPath id={id}><Rect x={x} y={y} width={width} height={height} /></ClipPath></Defs>
+    <G clipPath={`url(#${id})`}>
+      {Array.from({ length: repeat }, (_, index) => <G key={index} transform={`translate(${
+        x + slot.width * (horizontal ? index + 0.5 : 0.5)} ${y + slot.height * (horizontal ? 0.5 : index + 0.5)
+      }) scale(${item.mirror ? -scale : scale} ${scale}) rotate(${horizontal ? 90 : 0})`}>
+        <Motif design={item.design} thread={item.thread} />
+      </G>)}
+    </G>
+  </G>
+}
+
+/** La prenda dibujada con la misma geometría que la web (`garmentShape.ts`), de frente o de espalda. */
+export const Garment = memo(function Garment({ garment, collar, sleeve, fabricName, colorHex, back = false, pockets, pleats, embroideries = [] }: GarmentLook) {
   const tone = fabricTone(fabricName, colorHex)
-  const shape = garmentShape(garment, false)
+  const shape = garmentShape(garment, back)
   const arm = sleeveShape(sleeve)
   const armBox = pathBox(arm.path)
   const traditional = garment === 'Guayabera tradicional'
-  const spot = designName ? motifSpot('left', false) : undefined
+  const pocketLabel = pockets ?? (traditional ? 'Cuatro bolsas' : 'Dos bolsas')
+  const { front, back: behind, width: pleatWidth, gap } = pleats ?? { front: traditional ? 6 : 0, back: traditional ? 6 : 0, width: 0.3, gap: 0.3 }
+  const collarPaths = collarPieces(garment, collar, back)
   const bottom = (garment === 'Guayamisa' ? shape.hemCenter : shape.hemSide) - 7
   const seam = { stroke: tone.line, strokeWidth: 0.65, strokeDasharray: '1.55 1.25', strokeOpacity: 0.72 }
+  const yoke = back ? 'M91 80Q150 101 209 80' : 'M89 75Q115 69 143 76M157 76Q185 69 211 75'
+  const view = { garment, collar, sleeve, pockets: pocketLabel }
+  // Las tiras van cosidas al delantero y las bolsas quedan encima.
+  const stitches = (under: boolean) => embroideries
+    .filter(({ zone }) => (zone.endsWith('-strip') || zone.startsWith('back-')) === under)
+    .flatMap((item) => (zoneArea(item.zone, view, back) ?? []).map((area, index) =>
+      <ZoneStitches key={`${item.zone}-${index}`} id={`zone-${item.zone}-${index}`} item={item} area={area} />))
 
   return <Svg width="100%" height="100%" viewBox="20 6 260 288" fill="none" strokeLinejoin="round" strokeLinecap="round"
     accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
     <Defs>
       <ClipPath id="body"><Path d={shape.body} /></ClipPath>
+      <ClipPath id="collar">{collarPaths.map((d) => <Path key={d} d={d} />)}</ClipPath>
+      <ClipPath id="cuffs"><Path d={arm.cuffBand} /><Path d={arm.cuffBand} transform={mirror} /></ClipPath>
       <LinearGradient id="torso" x1="0" y1="0" x2="1" y2="0">
         <Stop offset="0" stopColor={tone.line} /><Stop offset="0.14" stopColor={tone.fill} />
         <Stop offset="0.88" stopColor={tone.fill} /><Stop offset="1" stopColor={tone.line} />
@@ -97,24 +135,30 @@ export const Garment = memo(function Garment({ garment, collar, sleeve, fabricNa
       <Path d="M61 70Q72 88 89 112" {...seam} />
       <Button x={arm.cuffButton[0]} y={arm.cuffButton[1]} r={1.65} />
     </G>)}
-    <Path d="M128 40Q150 30 172 40L166 58H134Z" fill={tone.line} />
+    {!back && <Path d="M128 40Q150 30 172 40L166 58H134Z" fill={tone.line} />}
     <Piece d={shape.body} fill="url(#torso)" tone={tone} />
     <G clipPath="url(#body)">
-      <Path d="M89 75Q115 69 143 76M157 76Q185 69 211 75" stroke={tone.line} strokeWidth={1} />
+      <Path d={yoke} stroke={tone.line} strokeWidth={1} />
       <Path d="M98 162q18 13 26 9m77 24q-12 12-23 12m-80 33q17-8 29-3" stroke={tone.line} opacity={0.28} />
       {shape.buttons && <Path d={`M144 53H156V${shape.hemCenter}H144Z`} fill="url(#raised)" stroke={tone.line} strokeWidth={0.75} />}
-      {traditional && [121, 179].map((center) => pleatPositions(center, 6, 0.3, 0.3).map((x) => <G key={`${center}-${x}`}>
-        <Line x1={x} y1={79} x2={x} y2={bottom} stroke={tone.line} strokeWidth={0.9} />
-        <Line x1={x + 0.9} y1={79} x2={x + 0.9} y2={bottom} stroke="#fff" strokeOpacity={0.7} strokeWidth={0.6} />
+      {(back ? [114, 186] : [121, 179]).map((center) => pleatPositions(center, back ? behind : front, pleatWidth, gap).map((x) => <G key={`${center}-${x}`}>
+        <Line x1={x} y1={back ? 93 : 79} x2={x} y2={bottom} stroke={tone.line} strokeWidth={0.9} />
+        <Line x1={x + 0.9} y1={back ? 93 : 79} x2={x + 0.9} y2={bottom} stroke="#fff" strokeOpacity={0.7} strokeWidth={0.6} />
       </G>))}
     </G>
     {shape.buttons && [65, 95, 125, 155, 185, 215, 245].map((y) => <Button key={y} x={150} y={y} />)}
-    {pocketAreas(traditional ? 'Cuatro bolsas' : 'Dos bolsas').map(({ x, y, width, height }) => <G key={`${x}-${y}`}>
+    {stitches(true)}
+    {!back && pocketAreas(pocketLabel).map(({ x, y, width, height }) => <G key={`${x}-${y}`}>
       <Path d={`M${x} ${y}H${x + width}V${y + height - 4}l-4 4H${x + 4}l-4-4Z`} fill="url(#raised)" stroke={tone.line} strokeWidth={0.9} />
       <Path d={`M${x} ${y + 6}Q${x + width / 2} ${y + 10} ${x + width} ${y + 6}`} stroke={tone.line} strokeWidth={0.8} />
       <Button x={x + width / 2} y={y + 4.5} r={1.65} />
     </G>)}
-    {collarPieces(garment, collar, false).map((d) => <Piece key={d} d={d} fill="url(#raised)" tone={tone} />)}
-    {spot && designName && <G transform={`translate(${spot.x} ${spot.y})`}><Motif design={designName} /></G>}
+    {collarPaths.map((d) => <Piece key={d} d={d} fill="url(#raised)" tone={tone} />)}
+    {stitches(false)}
   </Svg>
 })
+
+/** Bordado de muestra para prendas del catálogo que solo guardan el nombre del diseño. */
+export function sampleEmbroidery(design: string | undefined): GarmentEmbroidery[] | undefined {
+  return design ? [{ zone: 'chest-left', design, thread: threadTone(), repeat: 1, mirror: false }] : undefined
+}

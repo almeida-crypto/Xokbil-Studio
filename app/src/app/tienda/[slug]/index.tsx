@@ -1,9 +1,11 @@
-import { router, useLocalSearchParams } from 'expo-router'
+import { router, Stack, useLocalSearchParams } from 'expo-router'
 import { useMemo, useState } from 'react'
-import { FlatList, RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native'
+import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native'
 import Animated, { FadeInDown } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { groupCatalog, type CatalogModel, type PublicShop } from '../../../../../front/src/domain/shops'
+import { useFavorites } from '../../../lib/client'
+import { useSession } from '../../../lib/session'
 import { openWhatsApp, priceRange, useShop } from '../../../lib/shops'
 import { Icon, type IconName } from '../../../ui/Icon'
 import { AppText, Button, Chip, Message, Skeleton, Tag, Touchable } from '../../../ui/kit'
@@ -13,6 +15,18 @@ import { radius, space, useTheme } from '../../../ui/theme'
 function Fact({ icon, text }: { icon: IconName; text: string }) {
   const { colors } = useTheme()
   return <View style={styles.fact}><Icon name={icon} color={colors.action} size={20} /><AppText style={styles.fill}>{text}</AppText></View>
+}
+
+function FavoriteButton({ slug }: { slug: string }) {
+  const { colors } = useTheme()
+  const userId = useSession()
+  const { slugs, set } = useFavorites()
+  const active = slugs?.includes(slug) ?? false
+  return <Pressable accessibilityRole="button" accessibilityState={{ selected: active }} accessibilityLabel={active ? 'Quitar de favoritas' : 'Guardar en favoritas'}
+    hitSlop={6} style={styles.heart} disabled={Boolean(userId) && !slugs}
+    onPress={() => userId ? void set(slug, !active) : router.push({ pathname: '/entrar', params: { volver: `/tienda/${slug}` } })}>
+    <Icon name="heart" size={26} filled={active} color={active ? colors.error : colors.text} />
+  </Pressable>
 }
 
 function ShopInfo({ shop }: { shop: PublicShop }) {
@@ -26,7 +40,10 @@ function ShopInfo({ shop }: { shop: PublicShop }) {
       {Boolean(shop.hours) && <Fact icon="calendar" text={shop.hours} />}
       {shop.rating !== undefined && <Fact icon="star" text={`${shop.rating} de 5 (${shop.ratingCount} ${shop.ratingCount === 1 ? 'opinión' : 'opiniones'})`} />}
     </View>
-    {phone && <Button label="Escribir por WhatsApp" icon="share" onPress={() => void openWhatsApp(phone,
+    {shop.acceptsCustom && <Button label="Diseñar a mi medida" icon="stitch" onPress={() => router.push({ pathname: '/tienda/[slug]/disenar', params: { slug: shop.slug } })} />}
+    {shop.wholesaleMin !== undefined && <Button kind="secondary" label={`Mayoreo desde ${shop.wholesaleMin} piezas`} icon="box"
+      onPress={() => router.push({ pathname: '/tienda/[slug]/mayoreo', params: { slug: shop.slug } })} />}
+    {phone && <Button kind={shop.acceptsCustom ? 'secondary' : 'primary'} label="Escribir por WhatsApp" icon="share" onPress={() => void openWhatsApp(phone,
       `Hola, ${shop.name}. Vi su catálogo en Xokbil Studio y quiero hacer una pregunta.`)} />}
   </View>
 }
@@ -72,6 +89,7 @@ export default function ShopScreen() {
     action={{ label: 'Ver todas las tiendas', onPress: () => router.dismissTo('/') }} />
 
   return <>
+    <Stack.Screen options={{ headerRight: () => <FavoriteButton slug={slug} /> }} />
     <FlatList key={columns} data={visible} numColumns={columns} keyExtractor={(model) => model.key}
       columnWrapperStyle={styles.columns} contentContainerStyle={{ gap: space.m, paddingBottom: insets.bottom + space.xl }}
       showsVerticalScrollIndicator={false} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}
@@ -94,6 +112,7 @@ export default function ShopScreen() {
 
 const styles = StyleSheet.create({
   info: { padding: space.l, paddingTop: space.xs, gap: space.m },
+  heart: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   facts: { gap: space.s },
   fact: { flexDirection: 'row', gap: space.s },
   fill: { flex: 1 },

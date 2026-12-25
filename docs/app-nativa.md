@@ -4,19 +4,43 @@ Vive en [`app/`](../app/) y está hecha con React Native y Expo. El motivo está
 
 ## Qué hace hoy
 
+Las rutas son archivos de [`app/src/app/`](../app/src/app/).
+
+**Para clientes**
+
 | Pantalla | Archivo | Contenido |
 | --- | --- | --- |
-| Tiendas | [`(tabs)/index.tsx`](../app/src/app/(tabs)/index.tsx) | Tiendas publicadas, búsqueda por nombre o ciudad y deslizar para actualizar. |
-| Tienda | [`tienda/[slug]/index.tsx`](../app/src/app/tienda/%5Bslug%5D/index.tsx) | Datos del negocio, WhatsApp y prendas con filtro por talla disponible. |
-| Prenda | [`tienda/[slug]/prenda.tsx`](../app/src/app/tienda/%5Bslug%5D/prenda.tsx) | Foto o dibujo, tallas, precio, detalles y pregunta por WhatsApp. |
-| Entrar | [`entrar.tsx`](../app/src/app/entrar.tsx) | Correo y contraseña de la web. |
-| Mi cuenta | [`(tabs)/cuenta.tsx`](../app/src/app/(tabs)/cuenta.tsx) | Correo de la sesión y cerrar sesión. |
+| Tiendas | `(tabs)/index.tsx` | Tiendas publicadas, búsqueda y favoritas primero. |
+| Tienda | `tienda/[slug]/index.tsx` | Datos, WhatsApp, favorita y prendas por talla. |
+| Prenda | `tienda/[slug]/prenda.tsx` | Foto o dibujo, tallas, precio y apartar. |
+| Diseñar | `tienda/[slug]/disenar.tsx` | Prenda, tela, corte y bordado con vista de frente y espalda. |
+| Mayoreo | `tienda/[slug]/mayoreo.tsx` | Piezas por modelo y talla. |
+| Enviar | `enviar.tsx` | Pide cuenta y datos solo al final; conserva lo elegido. |
+| Compras | `(tabs)/compras.tsx`, `compra/[id].tsx` | Solicitudes y diseños guardados: aceptar precio, subir comprobante, etapa y opinión. |
+| Cuenta | `entrar`, `crear-cuenta`, `verificar`, `recuperar`, `perfil`, `eliminar-cuenta` | Correo o Google, código de 6 dígitos, datos y medidas. |
 
-## Etapas
+**Para el negocio** (aparece la pestaña **Negocio** si la cuenta pertenece a uno)
 
-1. **Clientes:** falta diseñar una guayabera, apartar, seguir pedidos, crear cuenta, recuperar contraseña y entrar con Google.
-2. **Negocio, lo de diario:** inicio, nueva venta con escáner, pedidos, producción e inventario.
-3. **Extras:** notificaciones y publicación en Google Play.
+| Pantalla | Archivo | Quién la ve |
+| --- | --- | --- |
+| Inicio | `(tabs)/negocio.tsx` | Todo el equipo: indicadores y pendientes, con las mismas reglas que la web. |
+| Nueva venta | `negocio/venta.tsx` | Administración y mostrador: búsqueda, escáner, descuento, uno o dos pagos y cambio. |
+| Ventas | `negocio/ventas.tsx` | Administración y mostrador. |
+| Pedidos | `negocio/pedidos.tsx`, `negocio/pedido/[folio].tsx` | Administración y mostrador: saldos y abonos. Producción abre la ficha sin importes. |
+| Producción | `negocio/produccion.tsx` | Administración y producción. |
+| Solicitudes | `negocio/solicitudes.tsx`, `negocio/solicitud/[id].tsx` | Administración y mostrador: cotizar, confirmar anticipo, entregar o rechazar. |
+| Inventario | `negocio/inventario.tsx`, `negocio/prenda.tsx` | Todo el equipo consulta; Administración corrige existencias y edita prendas con foto. |
+| Mi catálogo | `negocio/catalogo.tsx` | Administración: publicar la tienda, sus prendas y qué solicitudes recibe. |
+
+Una tienda que solo revende no ve pedidos, producción ni materiales. Ocultar una pantalla es solo comodidad: el permiso lo decide Supabase.
+
+**Sigue en la web:** capturar pedidos nuevos, cotizaciones, compras, gastos, reportes, altas de materiales, bordados, equipo, preferencias y ticket impreso.
+
+**Falta:** notificaciones y publicación en Google Play.
+
+## Entrar con Google
+
+La app regresa a `xokbil://google`. Esa dirección debe estar en Supabase, en **Authentication → URL Configuration → Redirect URLs**; si falta, Google abre la web en vez de volver a la app.
 
 ## Trabajar en ella
 

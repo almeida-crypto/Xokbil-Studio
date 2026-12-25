@@ -1,21 +1,23 @@
 import { router } from 'expo-router'
 import { useEffect, useState } from 'react'
-import { ScrollView, StyleSheet, View } from 'react-native'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { StyleSheet, View } from 'react-native'
 import { loadCurrentUserEmail, signOutLocal } from '../../../../apis/auth'
+import { useBusiness } from '../../lib/business'
 import { useSession } from '../../lib/session'
 import { client } from '../../lib/supabase'
+import { useAction } from '../../lib/useAction'
+import { openUrl, webUrl } from '../../lib/web'
 import { Emblem } from '../../ui/Emblem'
+import { Card, Choices, LinkRow, Notice, Page } from '../../ui/form'
 import { AppText, Button, Skeleton } from '../../ui/kit'
 import { brand, radius, space, useTheme } from '../../ui/theme'
 
 export default function AccountScreen() {
   const { colors, dark } = useTheme()
-  const insets = useSafeAreaInsets()
   const userId = useSession()
+  const { memberships, current, status, choose, reload } = useBusiness()
   const [email, setEmail] = useState('')
-  const [pending, setPending] = useState(false)
-  const [failed, setFailed] = useState(false)
+  const { pending, error, run } = useAction()
 
   useEffect(() => {
     setEmail('')
@@ -25,13 +27,9 @@ export default function AccountScreen() {
     return () => { active = false }
   }, [userId])
 
-  async function leave() {
-    setPending(true)
-    setFailed(false)
-    try { await signOutLocal(client) } catch { setFailed(true) } finally { setPending(false) }
-  }
+  const leave = () => run('salir', () => signOutLocal(client), 'No pudimos cerrar la sesión. Intenta de nuevo.')
 
-  return <ScrollView contentContainerStyle={[styles.page, { paddingTop: insets.top + space.xl }]}>
+  return <Page top>
     <AppText variant="display" accessibilityRole="header">Mi cuenta</AppText>
     <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
       <Emblem size={72} band={dark ? brand.sand : brand.forest} petal={colors.action} />
@@ -39,20 +37,37 @@ export default function AccountScreen() {
         : userId ? <>
           <AppText variant="title" style={styles.center}>Sesión iniciada</AppText>
           <AppText muted style={styles.center}>{email || 'Cargando tu correo…'}</AppText>
-          {failed && <AppText color={colors.error} style={styles.center}>No pudimos cerrar la sesión. Intenta de nuevo.</AppText>}
-          <View style={styles.action}><Button kind="secondary" label={pending ? 'Cerrando…' : 'Cerrar sesión'} busy={pending} onPress={() => void leave()} /></View>
         </> : <>
           <AppText variant="title" style={styles.center}>Entra con tu cuenta</AppText>
-          <AppText muted style={styles.center}>Usa el mismo correo y contraseña que en la página web. Ver tiendas no necesita cuenta.</AppText>
-          <View style={styles.action}><Button label="Entrar" onPress={() => router.push('/entrar')} /></View>
+          <AppText muted style={styles.center}>Es la misma de la página web. Ver tiendas no necesita cuenta.</AppText>
+          <View style={styles.action}>
+            <Button label="Entrar" onPress={() => router.push('/entrar')} />
+            <Button kind="secondary" label="Crear cuenta" onPress={() => router.push('/crear-cuenta')} />
+          </View>
         </>}
     </View>
-  </ScrollView>
+    {userId && <>
+      {status === 'failed' && <><Notice text="No pudimos revisar si tu cuenta tiene un negocio." /><Button kind="secondary" label="Reintentar" onPress={reload} /></>}
+      {memberships.length > 1 && <Card title="Tu negocio">
+        <Choices label="Negocio abierto" value={current?.id ?? ''} onChange={choose} options={memberships.map(({ id, name }) => ({ value: id, label: name }))} />
+      </Card>}
+      <Card>
+        <LinkRow icon="people" label="Mis datos y medidas" detail="Para pedir en cualquier tienda" onPress={() => router.push('/perfil')} />
+        <LinkRow icon="tag" label="Mis guayaberas" detail="Solicitudes y diseños guardados" onPress={() => router.navigate('/compras')} />
+      </Card>
+    </>}
+    <Card>
+      <LinkRow icon="receipt" label="Aviso de privacidad" onPress={() => void openUrl(`${webUrl}/privacidad/`)} />
+      <LinkRow icon="receipt" label="Términos de uso" onPress={() => void openUrl(`${webUrl}/terminos/`)} />
+      {userId && <LinkRow icon="alert" label="Eliminar mi cuenta" onPress={() => router.push('/eliminar-cuenta')} />}
+    </Card>
+    <Notice text={error} />
+    {userId && <Button kind="secondary" label={pending ? 'Cerrando…' : 'Cerrar sesión'} busy={pending !== ''} onPress={() => void leave()} />}
+  </Page>
 }
 
 const styles = StyleSheet.create({
-  page: { padding: space.l, gap: space.l },
   card: { borderWidth: 1, borderRadius: radius.l, padding: space.xl, alignItems: 'center', gap: space.m },
   center: { textAlign: 'center' },
-  action: { alignSelf: 'stretch', marginTop: space.s },
+  action: { alignSelf: 'stretch', marginTop: space.s, gap: space.s },
 })

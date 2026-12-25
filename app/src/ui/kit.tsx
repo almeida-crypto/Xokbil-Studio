@@ -49,19 +49,23 @@ export function Button({ label, icon, kind = 'primary', disabled, busy, onPress 
   </Touchable>
 }
 
-export function Chip({ label, selected, soldOut, onPress }: { label: string; selected: boolean; soldOut?: boolean; onPress: () => void }) {
+export function Chip({ label, selected, soldOut, swatch, disabled, onPress }: {
+  label: string; selected: boolean; soldOut?: boolean; swatch?: string; disabled?: boolean; onPress: () => void
+}) {
   const { colors } = useTheme()
-  return <Pressable accessibilityRole="button" accessibilityState={{ selected }} accessibilityLabel={soldOut ? `${label}, agotada` : label}
+  return <Pressable accessibilityRole="button" accessibilityState={{ selected, disabled }} disabled={disabled} accessibilityLabel={soldOut ? `${label}, agotada` : label}
     onPress={onPress} android_ripple={{ color: colors.rowSelected }}
     style={[styles.chip, { borderColor: selected ? colors.action : colors.borderControl, backgroundColor: selected ? colors.action : colors.surface }]}>
-    <AppText variant="strong" color={selected ? colors.onAction : soldOut ? colors.muted : colors.text}
+    {swatch && <View style={[styles.swatch, { backgroundColor: swatch }]} />}
+    <AppText variant="strong" color={selected ? colors.onAction : disabled ? colors.disabledText : soldOut ? colors.muted : colors.text}
       style={soldOut ? { textDecorationLine: 'line-through' } : undefined}>{label}</AppText>
   </Pressable>
 }
 
-export function Tag({ label, tone = 'plain' }: { label: string; tone?: 'plain' | 'ok' | 'out' }) {
+export type TagTone = 'plain' | 'ok' | 'out' | 'wait'
+export function Tag({ label, tone = 'plain' }: { label: string; tone?: TagTone }) {
   const { colors } = useTheme()
-  const look = { plain: [colors.surfaceMuted, colors.text], ok: [colors.successBg, colors.success], out: [colors.errorBg, colors.error] }[tone]
+  const look = { plain: [colors.surfaceMuted, colors.text], ok: [colors.successBg, colors.success], out: [colors.errorBg, colors.error], wait: [colors.warningBg, colors.warning] }[tone]
   return <View style={[styles.tag, { backgroundColor: look[0] }]}>
     <AppText variant="small" color={look[1]} style={{ fontWeight: '600' }}>{label}</AppText>
   </View>
@@ -90,7 +94,8 @@ export function Message({ title, detail, action }: { title: string; detail?: str
 
 const styles = StyleSheet.create({
   button: { minHeight: 52, borderRadius: radius.m, paddingHorizontal: space.l, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.s },
-  chip: { minHeight: 48, minWidth: 52, borderRadius: radius.l, borderWidth: 1, paddingHorizontal: space.l, alignItems: 'center', justifyContent: 'center' },
+  chip: { minHeight: 48, minWidth: 52, borderRadius: radius.l, borderWidth: 1, paddingHorizontal: space.l, flexDirection: 'row', gap: space.s, alignItems: 'center', justifyContent: 'center' },
+  swatch: { width: 20, height: 20, borderRadius: 10, borderWidth: 1, borderColor: '#728379' },
   tag: { borderRadius: radius.s, paddingHorizontal: 10, paddingVertical: 4 },
   message: { alignItems: 'center', gap: space.s, padding: space.xxl },
   center: { textAlign: 'center' },

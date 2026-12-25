@@ -1,3 +1,4 @@
+import './webCrypto'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { AppState } from 'react-native'
 import { createNativeClient } from '../../../apis/nativeClient'

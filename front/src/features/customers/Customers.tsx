@@ -1,5 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import { parseCustomer } from '../../domain/customers'
 import { sizes, type Customer, type Order } from '../../domain/orders'
 import { matchesSearch, money } from '../../lib/format'
 import { DataTable, type DataTableColumn } from '../../ui/DataTable'
@@ -122,18 +123,16 @@ export function Customers({ customers, orders, add, takesOrders = true, extraAct
     event.preventDefault()
     if (submitting) return
     const data = new FormData(event.currentTarget)
-    const name = String(data.get('name') ?? '').trim()
-    const inputPhone = String(data.get('phone') ?? '').trim()
-    const phone = inputPhone.replace(/\D/g, '')
-    const usualSize = String(data.get('size') ?? '')
-    if (!name || (inputPhone && (!/^[\d\s()-]+$/.test(inputPhone) || phone.length !== 10))) {
-      setError('Escribe un nombre y, si agregas teléfono, usa 10 dígitos.')
+    const field = (name: string) => String(data.get(name) ?? '')
+    const parsed = parseCustomer({ name: field('name'), phone: field('phone'), usualSize: field('size') })
+    if ('message' in parsed) {
+      setError(parsed.message)
       return
     }
     setSubmitting(true)
     setError('')
     try {
-      const customer = await add({ name, phone, usualSize })
+      const customer = await add(parsed)
       if (!customer) {
         setError('Ya existe un cliente con ese teléfono.')
         return

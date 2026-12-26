@@ -33,6 +33,7 @@ export type CounterSaleRecord = {
   folio: string
   customerId?: string
   customerName?: string
+  customerPhone?: string
   subtotalCents: number
   discountCents: number
   totalCents: number
@@ -55,7 +56,7 @@ type SaleRow = {
   cancel_reason: string | null
   cancelled_at: string | null
   created_at: string
-  customer: { name: string } | null
+  customer: { name: string; phone: string | null } | null
   lines: {
     position: number
     item_id: string
@@ -80,7 +81,7 @@ export async function loadCounterSales(
   const { data, error } = await client.from('counter_sales')
     .select(
       'id,folio,customer_id,subtotal_cents,discount_cents,total_cents,status,cancel_reason,cancelled_at,created_at,'
-      + 'customer:customers(name),'
+      + 'customer:customers(name,phone),'
       + 'lines:counter_sale_lines(position,item_id,item_code,garment,size,quantity,unit_price_cents,line_total_cents),'
       + 'payments:counter_sale_payments(position,method,amount_cents,cash_received_cents)',
     )
@@ -93,6 +94,7 @@ export async function loadCounterSales(
     folio: row.folio,
     customerId: row.customer_id ?? undefined,
     customerName: row.customer?.name ?? undefined,
+    customerPhone: row.customer?.phone ?? undefined,
     subtotalCents: Number(row.subtotal_cents),
     discountCents: Number(row.discount_cents),
     totalCents: Number(row.total_cents),

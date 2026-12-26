@@ -228,6 +228,7 @@ export type Order = {
   id: string
   customer: string
   customerId?: string
+  customerPhone?: string
   garment: string
   specs: string
   stage: Stage

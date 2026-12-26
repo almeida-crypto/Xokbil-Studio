@@ -88,6 +88,7 @@ Este documento describe los casos de uso implementados en **Xokbil Studio**. Tod
 - **Reglas:**
   - No se permiten abonos ≤ 0, superiores al saldo pendiente ni en pedidos ya liquidados o entregados.
   - Cada intento lleva un `p_request` único para evitar duplicados al reintentar.
+- **Ticket:** después de un abono, **Enviar ticket por WhatsApp** abre la conversación con el importe pagado y el saldo ya escritos. Quien atiende revisa y lo envía.
 
 ### CU-07 · Cotizaciones a clientes o prospectos
 - **Actor:** Encargado de mostrador o administrador.
@@ -167,6 +168,7 @@ Este documento describe los casos de uso implementados en **Xokbil Studio**. Tod
   - La suma de los pagos debe coincidir exactamente con el total neto (subtotal − descuento).
   - El efectivo recibido solo aplica al método **Efectivo** y debe cubrir al menos su parte del pago.
   - Idempotente mediante `p_request`.
+- **Ticket:** al terminar la venta, **Enviar ticket por WhatsApp** abre la conversación con el ticket ya escrito. El teléfono sale del cliente o se escribe en ese momento, y no se guarda.
 
 ### CU-13 · Historial, reimpresión y cancelación de ventas de mostrador
 - **Actor:** Encargado de mostrador (consulta/reimpresión) y administrador (cancelación).

@@ -2,11 +2,13 @@ import { useMemo, useRef, useState, type FormEvent } from 'react'
 import type { FinishedGarment } from '../../domain/finishedGarments'
 import { parseCents, type Customer } from '../../domain/orders'
 import { buildSalePayments, cartTotals, changeDue, discountFrom, validateCart, type CartLine } from '../../domain/sales'
+import { saleTicketText } from '../../domain/tickets'
 import { matchesSearch, money } from '../../lib/format'
 import { BottomSheet } from '../../ui/BottomSheet'
 import { EmptyState } from '../../ui/EmptyState'
 import { ProductVisual } from '../../ui/ProductVisual'
 import { PageHeader } from '../../ui/PageHeader'
+import { SendTicket } from '../../ui/SendTicket'
 import { StockBadge } from '../../ui/StockBadge'
 import { Icon } from '../../ui/visuals'
 import { paymentMethods, type CounterSaleRecord, type PaymentMethod, type SalePaymentInput } from '../../../../apis/sales'
@@ -206,13 +208,17 @@ export function Pos({
     return <>
       <PageHeader
         title={`Venta ${completedSale.folio} registrada`}
-        subtitle="El ticket está listo para imprimir o iniciar una nueva venta."
+        subtitle="Imprime el ticket, envíalo al cliente o inicia una nueva venta."
         primaryAction={<button type="button" className="button no-print" onClick={() => window.print()}>
           <Icon name="print" />Imprimir ticket
         </button>}
         secondaryActions={[{ label: 'Nueva venta', icon: 'cart', onClick: startNewSale }]}
       />
       <ReceiptTicket sale={completedSale} workshopName={workshopName} settings={settings} />
+      <section className="card no-print" aria-labelledby="send-ticket-title">
+        <h2 id="send-ticket-title">Enviar el ticket al cliente</h2>
+        <SendTicket phone={completedSale.customerPhone} text={saleTicketText(workshopName, completedSale, settings.ticketFooter)} />
+      </section>
     </>
   }
 

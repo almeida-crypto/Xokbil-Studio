@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import type { DstDesign } from '../../domain/dst'
 import { embroideryZoneLabels, stages, zonePieces, type Order, type SheetEmbroideryItem, type Stage } from '../../domain/orders'
 import { quoteStatus, quoteStatusLabels, type DisplayQuoteStatus, type QuoteRecord } from '../../domain/quotes'
+import { orderTicketText } from '../../domain/tickets'
 import { matchesSearch, money } from '../../lib/format'
 import { DataTable, type DataTableColumn } from '../../ui/DataTable'
 import { DataToolbar } from '../../ui/DataToolbar'
@@ -10,6 +11,7 @@ import { DstPreview } from '../../ui/DstPreview'
 import { EmptyState } from '../../ui/EmptyState'
 import { threadTone } from '../../ui/garmentShape'
 import { PageHeader } from '../../ui/PageHeader'
+import { SendTicket } from '../../ui/SendTicket'
 import { Icon, StageTag } from '../../ui/visuals'
 import { threadLabel } from '../../../../apis/orders'
 
@@ -364,7 +366,7 @@ export function Sales({ orders, quotes = [] }: { orders: Order[]; quotes?: Quote
   </>
 }
 
-export function SaleDetail({ order, pay }: { order: Order; pay?: (amount: string) => boolean | Promise<boolean> }) {
+export function SaleDetail({ order, workshopName, pay }: { order: Order; workshopName: string; pay?: (amount: string) => boolean | Promise<boolean> }) {
   const [amount, setAmount] = useState('')
   const [message, setMessage] = useState<{ error: boolean; text: string }>()
   const submitted = useRef(false)
@@ -385,7 +387,7 @@ export function SaleDetail({ order, pay }: { order: Order; pay?: (amount: string
         throw new Error('Ingresa un abono mayor que cero dentro del saldo y usa hasta dos decimales.')
       }
       setAmount('')
-      setMessage({ error: false, text: 'Pago registrado.' })
+      setMessage({ error: false, text: 'Pago registrado. Envía el comprobante a tu cliente.' })
     } catch (failure) {
       setMessage({ error: true, text: failure instanceof Error ? failure.message : 'No pudimos guardar el abono.' })
       requestAnimationFrame(() => input?.focus())
@@ -436,6 +438,7 @@ export function SaleDetail({ order, pay }: { order: Order; pay?: (amount: string
           {sale.payments.length ? <ul className="record-list">{sale.payments.map((payment, index) =>
             <li className="payment-entry" key={index}><span>{payment.kind} · {date.format(new Date(payment.at))}</span><strong>{money.format(payment.cents / 100)}</strong></li>
           )}</ul> : <p className="hint">Aún no hay pagos registrados.</p>}
+          {sale.payments.length > 0 && <SendTicket phone={order.customerPhone} text={orderTicketText(workshopName, order)} />}
         </>}
       </section>
       <section className="card workflow-card" aria-labelledby="sale-config">

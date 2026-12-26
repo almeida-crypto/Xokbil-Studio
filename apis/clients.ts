@@ -5,6 +5,7 @@ import type {
 import type { Draft, OrderCatalog } from '../front/src/domain/orders'
 import { garmentPayload, toDraft } from './orders'
 import { productPhotoUrl } from './shops'
+import { uploadBody, type UploadFile } from './uploads'
 
 const receiptBucket = 'receipts'
 type Json = Record<string, unknown>
@@ -88,10 +89,10 @@ export async function answerClientRequest(client: SupabaseClient, id: string, ac
 }
 
 export async function uploadClientReceipt(
-  client: SupabaseClient, request: Pick<ClientRequest, 'id' | 'receiptFolder'>, file: File, extension: string,
+  client: SupabaseClient, request: Pick<ClientRequest, 'id' | 'receiptFolder'>, file: UploadFile, extension: string,
 ) {
   const path = `${request.receiptFolder}/${crypto.randomUUID()}.${extension}`
-  const upload = await client.storage.from(receiptBucket).upload(path, file, { contentType: file.type })
+  const upload = await client.storage.from(receiptBucket).upload(path, uploadBody(file), { contentType: file.type })
   if (upload.error) throw upload.error
   const { error } = await client.rpc('attach_client_receipt', { p_request: request.id, p_path: path })
   if (error) throw error

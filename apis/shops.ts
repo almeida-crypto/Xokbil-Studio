@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type {
   ParsedProduct, PublicProduct, PublicShop, PublicShopSummary, ShopProfile, ShopRequestSettings,
 } from '../front/src/domain/shops'
+import { uploadBody, type UploadFile } from './uploads'
 
 const productBucket = 'products'
 type Nullable<T> = { [Key in keyof T]: T[Key] | null }
@@ -83,11 +84,11 @@ export async function loadProductCosts(
 
 /** Sube la foto con nombre nuevo (evita copias viejas en caché), la asigna y borra la anterior. */
 export async function uploadProductPhoto(
-  client: SupabaseClient, workshop: string, item: string, file: File, extension: string,
+  client: SupabaseClient, workshop: string, item: string, file: UploadFile, extension: string,
 ): Promise<string> {
   const path = `${workshop}/${item}/${crypto.randomUUID()}.${extension}`
   const files = client.storage.from(productBucket)
-  const upload = await files.upload(path, file, { contentType: file.type, cacheControl: '31536000' })
+  const upload = await files.upload(path, uploadBody(file), { contentType: file.type, cacheControl: '31536000' })
   if (upload.error) throw upload.error
   const { data: previous, error } = await client.rpc('set_workshop_product_photo', {
     p_workshop: workshop, p_item: item, p_path: path,

@@ -1,0 +1,87 @@
+{
+  "expo": {
+    "name": "Xokbil Studio",
+    "slug": "xokbil-studio",
+    "version": "0.3.0",
+    "scheme": "xokbil",
+    "orientation": "portrait",
+    "icon": "./assets/icono.png",
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#F6F4EF",
+    "android": {
+      "package": "com.xokbilstudio.app",
+      "versionCode": 3,
+      "allowBackup": false,
+      "permissions": [],
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.RECORD_AUDIO"
+      ],
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icono-frente.png",
+        "backgroundColor": "#142B25"
+      }
+    },
+    "plugins": [
+      "expo-router",
+      "expo-image",
+      [
+        "expo-font",
+        {
+          "fonts": [
+            "node_modules/@expo-google-fonts/fraunces/700Bold/Fraunces_700Bold.ttf"
+          ]
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/icono-frente.png",
+          "imageWidth": 220,
+          "backgroundColor": "#142B25"
+        }
+      ],
+      "expo-system-ui",
+      "expo-web-browser",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Xokbil Studio usa la cámara para leer códigos y tomar fotos de tus prendas.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Xokbil Studio usa tus fotos para mostrar prendas y enviar comprobantes.",
+          "cameraPermission": "Xokbil Studio usa la cámara para leer códigos y tomar fotos de tus prendas.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "@react-native-community/datetimepicker",
+        {
+          "android": {
+            "datePicker": {
+              "colorAccent": {
+                "light": "#2A624D",
+                "dark": "#8CD4B0"
+              },
+              "colorControlActivated": {
+                "light": "#2A624D",
+                "dark": "#8CD4B0"
+              }
+            }
+          }
+        }
+      ],
+      "./plugins/rutas-largas-windows"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

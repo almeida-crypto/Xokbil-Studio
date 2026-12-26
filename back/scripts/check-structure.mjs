@@ -3,7 +3,9 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const SOURCE_EXTENSIONS = new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs'])
-const IGNORED_DIRS = new Set(['node_modules', 'dist', '.git', '.temp'])
+const IGNORED_DIRS = new Set(['node_modules', 'dist', '.git', '.temp', '.expo', 'android', 'ios'])
+/** Lo único de la web que puede usar la app nativa: reglas puras, sin componentes ni páginas. */
+const SHARED_WITH_APP = ['front/src/domain/', 'front/src/lib/format', 'front/src/ui/garmentShape']
 
 /**
  * Elimina comentarios (// y /* ... *\/) preservando los saltos de línea
@@ -141,7 +143,7 @@ const DIRECT_SUPABASE_RE = /\b(?!(?:Array|Uint8Array|Int8Array|Uint16Array|Uint3
 
 export function checkRepository(rootDir) {
   const violations = []
-  const layers = ['front', 'apis', 'back']
+  const layers = ['front', 'apis', 'back', 'app']
 
   for (const layer of layers) {
     const layerDir = path.join(rootDir, layer)
@@ -150,6 +152,15 @@ export function checkRepository(rootDir) {
       const raw = fs.readFileSync(file, 'utf8')
       const code = stripComments(raw)
       const imports = extractImports(code)
+      const reportDirectQueries = (name) => {
+        DIRECT_SUPABASE_RE.lastIndex = 0
+        let match
+        while ((match = DIRECT_SUPABASE_RE.exec(code)) !== null) {
+          violations.push(
+            `${relFile}:${lineNumberAt(code, match.index)} — ${name}/ no debe llamar directamente a Supabase ("${match[0].trim()}"); mueve la consulta a apis/.`,
+          )
+        }
+      }
 
       if (layer === 'front') {
         for (const imp of imports) {
@@ -157,19 +168,26 @@ export function checkRepository(rootDir) {
           if (target && (target === 'back' || target.startsWith('back/'))) {
             violations.push(`${relFile}:${imp.line} — front/ no puede importar back/ ("${imp.specifier}")`)
           }
+          if (target && target.startsWith('app/')) {
+            violations.push(`${relFile}:${imp.line} — front/ no puede importar app/ ("${imp.specifier}")`)
+          }
         }
 
         // Las pruebas de front/tests/ pueden mencionar texto de ejemplo; la regla aplica al código de front/src/.
-        if (relFile.startsWith('front/src/')) {
-          DIRECT_SUPABASE_RE.lastIndex = 0
-          let match
-          while ((match = DIRECT_SUPABASE_RE.exec(code)) !== null) {
-            const line = lineNumberAt(code, match.index)
+        if (relFile.startsWith('front/src/')) reportDirectQueries('front')
+      }
+
+      if (layer === 'app') {
+        for (const imp of imports) {
+          const target = resolveLayer(rootDir, file, imp.specifier)
+          if (!target || target.startsWith('app/') || target.startsWith('apis/')) continue
+          if (!SHARED_WITH_APP.some((shared) => target.startsWith(shared))) {
             violations.push(
-              `${relFile}:${line} — front/ no debe llamar directamente a Supabase ("${match[0].trim()}"); mueve la consulta a apis/.`,
+              `${relFile}:${imp.line} — app/ solo puede importar apis/ y las reglas puras de front/ ("${imp.specifier}")`,
             )
           }
         }
+        reportDirectQueries('app')
       }
 
       if (layer === 'apis') {
@@ -178,6 +196,8 @@ export function checkRepository(rootDir) {
           if (!target) continue
           if (target === 'back' || target.startsWith('back/')) {
             violations.push(`${relFile}:${imp.line} — apis/ no puede importar back/ ("${imp.specifier}")`)
+          } else if (target.startsWith('app/')) {
+            violations.push(`${relFile}:${imp.line} — apis/ no puede importar app/ ("${imp.specifier}")`)
           } else if (target === 'front' || target.startsWith('front/')) {
             if (!imp.isTypeOnly) {
               violations.push(
@@ -195,8 +215,8 @@ export function checkRepository(rootDir) {
       if (layer === 'back') {
         for (const imp of imports) {
           const target = resolveLayer(rootDir, file, imp.specifier)
-          if (target && (target === 'front' || target.startsWith('front/') || target === 'apis' || target.startsWith('apis/'))) {
-            violations.push(`${relFile}:${imp.line} — back/ no puede importar front/ ni apis/ ("${imp.specifier}")`)
+          if (target && (target === 'front' || target.startsWith('front/') || target === 'apis' || target.startsWith('apis/') || target.startsWith('app/'))) {
+            violations.push(`${relFile}:${imp.line} — back/ no puede importar front/, apis/ ni app/ ("${imp.specifier}")`)
           }
         }
       }
@@ -218,5 +238,5 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(currentFil
     process.exit(1)
   }
 
-  console.log('Estructura verificada: front/, apis/ y back/ cumplen todas las reglas de dependencia.')
+  console.log('Estructura verificada: front/, app/, apis/ y back/ cumplen todas las reglas de dependencia.')
 }

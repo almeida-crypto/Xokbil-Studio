@@ -336,8 +336,13 @@ select pg_temp.assert_c1(
   exists (select 1 from auth.users where id = 'c1000000-0000-4000-8000-000000000002')
     = exists (select 1 from open_c1 where client_id = 'c1000000-0000-4000-8000-000000000002' and open > 0),
   'La cuenta solo se elimina sin pedidos en curso');
+-- Un pedido a medida ya entregado cuenta como cerrado aunque la solicitud siga «confirmed».
+update public.production_orders p set stage = 'delivered'
+  from public.shop_requests r where r.client_id = 'c1000000-0000-4000-8000-000000000002' and r.workshop_id = p.workshop_id and r.order_id = p.order_id;
+select pg_temp.assert_c1(exists (select 1 from public.shop_requests where client_id = 'c1000000-0000-4000-8000-000000000002' and status = 'confirmed' and order_id is not null),
+  'Falta un pedido a medida confirmado para probar la baja');
 -- Con todo cerrado sí se elimina.
-update public.shop_requests set status = 'completed' where client_id = 'c1000000-0000-4000-8000-000000000002' and status in ('accepted', 'receipt', 'confirmed');
+update public.shop_requests set status = 'completed' where client_id = 'c1000000-0000-4000-8000-000000000002' and status in ('accepted', 'receipt', 'confirmed') and order_id is null;
 set local role authenticated;
 do $$
 begin

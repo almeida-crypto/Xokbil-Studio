@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import { greetingFor } from '../../domain/greeting'
 import { activeStageBreakdown, stageCounts, type Order } from '../../domain/orders'
+import type { PendingTask } from '../../domain/pending'
 import { money } from '../../lib/format'
 import { DataTable, type DataTableColumn } from '../../ui/DataTable'
 import { EmptyState } from '../../ui/EmptyState'
@@ -10,15 +11,6 @@ import { PageHeader } from '../../ui/PageHeader'
 import { Icon, StageTag } from '../../ui/visuals'
 import { useInView } from '../../ui/useInView'
 import { StitchedEmblem } from '../../ui/XokbilEmblem'
-
-export type PendingTask = {
-  id: string
-  label: string
-  count: number
-  countText?: string
-  to: string
-  tone?: 'warning' | 'error' | 'info'
-}
 
 const dateFmt = new Intl.DateTimeFormat('es-MX', { dateStyle: 'long' })
 const formatMoney = (value: number) => money.format(value)

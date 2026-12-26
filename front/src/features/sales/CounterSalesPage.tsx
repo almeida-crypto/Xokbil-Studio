@@ -4,6 +4,7 @@ import { businessError, useWorkshopData, type DataProps } from '../../../../apis
 import { cancelWorkshopSale, loadCounterSales, paymentMethods, type CounterSaleRecord, type PaymentMethod } from '../../../../apis/sales'
 import { loadWorkshopSettings } from '../../../../apis/settings'
 import type { WorkshopRole } from '../../auth/WorkshopAccess'
+import { saleTicketText } from '../../domain/tickets'
 import { downloadCsv } from '../../lib/csvDownload'
 import { matchesSearch, money } from '../../lib/format'
 import { DataTable, type DataTableColumn } from '../../ui/DataTable'
@@ -12,6 +13,7 @@ import { Drawer } from '../../ui/Drawer'
 import { EmptyState } from '../../ui/EmptyState'
 import { LoadingData } from '../../ui/LoadingData'
 import { PageHeader } from '../../ui/PageHeader'
+import { SendTicket } from '../../ui/SendTicket'
 import { Icon } from '../../ui/visuals'
 import { ReceiptTicket } from './ReceiptTicket'
 
@@ -256,6 +258,8 @@ export function CounterSalesPage({ client, workshop, workshopName, role }: DataP
     >
       {selectedSale && <>
         <ReceiptTicket sale={selectedSale} workshopName={workshopName} settings={data.settings} />
+        {selectedSale.status === 'completed' && <SendTicket key={selectedSale.id} phone={selectedSale.customerPhone}
+          text={saleTicketText(workshopName, selectedSale, data.settings.ticketFooter)} />}
 
         {role === 'admin' && selectedSale.status === 'completed' && <form className="workflow-card inset no-print" onSubmit={(event) => void submitCancel(event)}>
           <h3>Cancelar venta</h3>

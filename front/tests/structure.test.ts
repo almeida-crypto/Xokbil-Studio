@@ -70,3 +70,32 @@ test('check-structure rechaza import de valor en apis desde front y permite impo
     assert.match(result.output, /apis\/badUi\.ts:1/)
   })
 })
+
+test('check-structure permite que app use apis y las reglas puras de front', () => {
+  withTempRepo({
+    'app/src/app/index.tsx': [
+      "import { loadPublicShops } from '../../../apis/shops'",
+      "import { groupCatalog } from '../../../front/src/domain/shops'",
+      "import { garmentShape } from '../../../front/src/ui/garmentShape'",
+      'export const all = [loadPublicShops, groupCatalog, garmentShape]',
+    ].join('\n'),
+  }, (dir) => {
+    const result = runCheck(dir)
+    assert.equal(result.status, 0, result.output)
+  })
+})
+
+test('check-structure rechaza componentes web, back y consultas directas en app', () => {
+  withTempRepo({
+    'app/src/a.tsx': "import { Drawer } from '../../front/src/ui/Drawer'\nexport const x = Drawer\n",
+    'app/src/b.ts': "import { x } from '../../back/scripts/x.mjs'\nexport const y = x\n",
+    'app/src/c.ts': "export const q = (client: any) => client.rpc('public_shops')\n",
+    'front/src/d.ts': "import { x } from '../../app/src/x'\nexport const y = x\n",
+  }, (dir) => {
+    const result = runCheck(dir)
+    assert.equal(result.status, 1)
+    for (const file of ['app\\/src\\/a\\.tsx:1', 'app\\/src\\/b\\.ts:1', 'app\\/src\\/c\\.ts:1', 'front\\/src\\/d\\.ts:1']) {
+      assert.match(result.output, new RegExp(file))
+    }
+  })
+})

@@ -191,8 +191,8 @@ export function SalesPage({ client, workshop }: DataProps) {
     : <LoadingData title="Pedidos y ventas" failed={failed} retry={retry} />
 }
 
-function SavedOrder({ client, workshop, folio, sheet, canSell }: DataProps & {
-  folio: string; sheet: boolean; canSell: boolean
+function SavedOrder({ client, workshop, workshopName, folio, sheet, canSell }: DataProps & {
+  workshopName: string; folio: string; sheet: boolean; canSell: boolean
 }) {
   const loader = useCallback((api: DataProps['client'], workshopId: string, signal: AbortSignal) =>
     (sheet ? loadProduction : loadSales)(api, workshopId, signal, folio), [folio, sheet])
@@ -249,10 +249,10 @@ function SavedOrder({ client, workshop, folio, sheet, canSell }: DataProps & {
     <h1 tabIndex={-1}>{title}</h1><p>El folio solicitado no está disponible en este taller.</p>
     <Link className="button" to={canSell ? '/pedidos' : '/produccion'}>Volver a la lista</Link>
   </section>
-  return sheet ? <TechnicalSheet order={order} backTo={backTo} embroidery={embroidery} /> : <SaleDetail order={order} pay={pay} />
+  return sheet ? <TechnicalSheet order={order} backTo={backTo} embroidery={embroidery} /> : <SaleDetail order={order} workshopName={workshopName} pay={pay} />
 }
 
-export function OrderPage({ sheet = false, canSell, ...props }: DataProps & { sheet?: boolean; canSell: boolean }) {
+export function OrderPage({ sheet = false, canSell, ...props }: DataProps & { workshopName: string; sheet?: boolean; canSell: boolean }) {
   const { id = '' } = useParams()
   return <SavedOrder key={`${id}:${sheet}`} {...props} folio={id} sheet={sheet} canSell={canSell} />
 }

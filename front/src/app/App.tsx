@@ -69,10 +69,10 @@ function WorkshopRoutes({ client, membership, controls }: {
       <Route path="/inventario" element={lazyPage('Productos', <InventoryPage {...data} role={role} canEdit={role === 'admin'} business={kind} />)} />
       <Route path="/pedidos" element={guard('/pedidos', 'Pedidos y cotizaciones', <SalesPage {...data} />)} />
       <Route path="/pedidos/configurador" element={guard('/pedidos', 'Configurador de prenda', <ConfiguratorPage {...data} />)} />
-      <Route path="/pedidos/:id" element={guard('/pedidos', 'Detalle del pedido', <OrderPage {...data} canSell />)} />
+      <Route path="/pedidos/:id" element={guard('/pedidos', 'Detalle del pedido', <OrderPage {...data} workshopName={membership.name} canSell />)} />
       <Route path="/cotizaciones/:folio" element={guard('/pedidos', 'Cotización', <QuoteDetailPage {...data} workshopName={membership.name} />)} />
       <Route path="/produccion" element={guard('/produccion', 'Producción', <ProductionPage {...data} canSell={canSell} />)} />
-      <Route path="/fichas/:id" element={kind === 'maker' ? lazyPage('Ficha técnica de producción', <OrderPage {...data} canSell={canSell} sheet />) : notUsed} />
+      <Route path="/fichas/:id" element={kind === 'maker' ? lazyPage('Ficha técnica de producción', <OrderPage {...data} workshopName={membership.name} canSell={canSell} sheet />) : notUsed} />
       <Route path="/solicitudes" element={guard('/solicitudes', 'Solicitudes de clientes', <ShopRequestsPage {...data} />)} />
       <Route path="/catalogo" element={guard('/catalogo', 'Mi catálogo', <CatalogPage {...data} business={kind} workshopName={membership.name} />)} />
       <Route path="/compras" element={guard('/compras', 'Compras', <PurchasesPage {...data} business={kind} />)} />

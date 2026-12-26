@@ -107,7 +107,7 @@ type SaleRow = {
   folio: string
   customer_id: string
   confirmed_at: string
-  customer: { name: string } | null
+  customer: { name: string; phone: string | null } | null
   garments: { quantity: number; unit_price_cents: number; garment: string; size: string }[]
   payments: { kind: 'deposit' | 'payment'; amount_cents: number; paid_at: string }[]
   production: { stage: string; updated_at: string } | null
@@ -217,12 +217,14 @@ function toSheet({ revision, snapshot, issued_at }: SheetRow): Sheet {
   }
 }
 
+const piecesLabel = (quantity: number) => `${quantity} ${quantity === 1 ? 'pieza' : 'piezas'}`
+
 function sheetSummary(sheet: Sheet) {
   const embroideryNote = sheet.embroideries?.length
     ? [...new Set(sheet.embroideries.map(({ design }) => design))].join(' · ')
     : sheet.design
   return {
-    garment: `${sheet.draft.garment} · ${sheet.draft.quantity} pieza(s)`,
+    garment: `${sheet.draft.garment} · ${piecesLabel(Number(sheet.draft.quantity))}`,
     specs: [`Talla ${sheet.draft.size}`, sheet.fabric, embroideryNote].filter(Boolean).join(' · '),
   }
 }
@@ -237,11 +239,12 @@ function toSale(row: SaleRow): Order {
   }))
   payments.sort((a, b) => a.at.localeCompare(b.at))
   const salesSummary = sheet ? sheetSummary(sheet) : {
-    garment: first ? `${first.garment} · ${first.quantity} pieza(s)` : 'Pedido',
+    garment: first ? `${first.garment} · ${piecesLabel(first.quantity)}` : 'Pedido',
     specs: first ? `Talla ${first.size}` : '',
   }
   return {
     id: row.folio, customerId: row.customer_id, customer: row.customer?.name ?? 'Cliente del taller',
+    customerPhone: row.customer?.phone ?? undefined,
     ...salesSummary, stage: stageNames[row.production?.stage ?? ''] ?? 'Pendiente',
     updatedAt: row.production?.updated_at ?? row.confirmed_at,
     balance: (totalCents - payments.reduce((total, payment) => total + payment.cents, 0)) / 100,
@@ -249,7 +252,7 @@ function toSale(row: SaleRow): Order {
   }
 }
 
-const salesColumns = 'folio,customer_id,confirmed_at,customer:customers(name),garments:order_garments(garment,size,quantity,unit_price_cents),payments(kind,amount_cents,paid_at),production:production_orders(stage,updated_at),sheets:technical_sheets(revision,snapshot,issued_at)'
+const salesColumns = 'folio,customer_id,confirmed_at,customer:customers(name,phone),garments:order_garments(garment,size,quantity,unit_price_cents),payments(kind,amount_cents,paid_at),production:production_orders(stage,updated_at),sheets:technical_sheets(revision,snapshot,issued_at)'
 
 export async function loadGarmentTemplates(
   client: SupabaseClient, workshop: string, signal: AbortSignal,

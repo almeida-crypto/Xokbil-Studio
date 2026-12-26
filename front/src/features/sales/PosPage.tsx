@@ -49,15 +49,14 @@ export function PosPage({ client, workshop, workshopName }: DataProps & { worksh
       })
       pendingRequest.current = null
       const garmentsMap = new Map((data?.garments ?? []).map((item) => [item.id, item]))
-      const customerName = input.customerId
-        ? data?.customers.find((c) => c.id === input.customerId)?.name
-        : undefined
+      const customer = data?.customers.find(({ id }) => id === input.customerId)
       const subtotalCents = input.lines.reduce((sum, line) => sum + line.quantity * line.unitCents, 0)
       const record: CounterSaleRecord = {
         id: requestId,
         folio,
         customerId: input.customerId ?? undefined,
-        customerName,
+        customerName: customer?.name,
+        customerPhone: customer?.phone,
         subtotalCents,
         discountCents: input.discountCents,
         totalCents: subtotalCents - input.discountCents,

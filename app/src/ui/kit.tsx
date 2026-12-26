@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View, type PressableProps, type StyleProp,
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSpring, withTiming } from 'react-native-reanimated'
 import { useEffect } from 'react'
 import { Icon, type IconName } from './Icon'
+import { Picture, type PictureName } from './Picture'
 import { displayFont, radius, space, useTheme } from './theme'
 
 const variants = {
@@ -49,13 +50,14 @@ export function Button({ label, icon, kind = 'primary', disabled, busy, onPress 
   </Touchable>
 }
 
-export function Chip({ label, selected, soldOut, swatch, disabled, onPress }: {
-  label: string; selected: boolean; soldOut?: boolean; swatch?: string; disabled?: boolean; onPress: () => void
+export function Chip({ label, selected, soldOut, swatch, picture, disabled, onPress }: {
+  label: string; selected: boolean; soldOut?: boolean; swatch?: string; picture?: PictureName; disabled?: boolean; onPress: () => void
 }) {
   const { colors } = useTheme()
   return <Pressable accessibilityRole="button" accessibilityState={{ selected, disabled }} disabled={disabled} accessibilityLabel={soldOut ? `${label}, agotada` : label}
     onPress={onPress} android_ripple={{ color: colors.rowSelected }}
     style={[styles.chip, { borderColor: selected ? colors.action : colors.borderControl, backgroundColor: selected ? colors.action : colors.surface }]}>
+    {picture && <View style={[styles.chipArt, selected && { backgroundColor: colors.surface }]}><Picture name={picture} size={24} /></View>}
     {swatch && <View style={[styles.swatch, { backgroundColor: swatch }]} />}
     <AppText variant="strong" color={selected ? colors.onAction : disabled ? colors.disabledText : soldOut ? colors.muted : colors.text}
       style={soldOut ? { textDecorationLine: 'line-through' } : undefined}>{label}</AppText>
@@ -84,8 +86,9 @@ export function Skeleton({ style }: { style?: StyleProp<ViewStyle> }) {
 }
 
 /** Aviso centrado para listas vacías y fallas de conexión. */
-export function Message({ title, detail, action }: { title: string; detail?: string; action?: { label: string; onPress: () => void } }) {
+export function Message({ title, detail, picture = title === 'Sin conexión' ? 'sinRed' : 'vacio', action }: { title: string; detail?: string; picture?: PictureName; action?: { label: string; onPress: () => void } }) {
   return <View style={styles.message} accessibilityLiveRegion="polite">
+    <Picture name={picture} size={92} />
     <AppText variant="title" style={styles.center}>{title}</AppText>
     {detail && <AppText muted style={styles.center}>{detail}</AppText>}
     {action && <View style={{ marginTop: space.m }}><Button kind="secondary" {...action} /></View>}
@@ -94,6 +97,7 @@ export function Message({ title, detail, action }: { title: string; detail?: str
 
 const styles = StyleSheet.create({
   button: { minHeight: 52, borderRadius: radius.m, paddingHorizontal: space.l, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.s },
+  chipArt: { width: 32, height: 32, borderRadius: 16, marginLeft: -space.s, alignItems: 'center', justifyContent: 'center' },
   chip: { minHeight: 48, minWidth: 52, borderRadius: radius.l, borderWidth: 1, paddingHorizontal: space.l, flexDirection: 'row', gap: space.s, alignItems: 'center', justifyContent: 'center' },
   swatch: { width: 20, height: 20, borderRadius: 10, borderWidth: 1, borderColor: '#728379' },
   tag: { borderRadius: radius.s, paddingHorizontal: 10, paddingVertical: 4 },

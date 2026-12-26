@@ -37,7 +37,7 @@ function ShopDataForm({ initial, published, onSaved }: { initial: ShopProfile; p
     }, 'No pudimos guardar los datos de tu tienda. Intenta de nuevo.')
   }
 
-  return <Card title="Datos de tu tienda">
+  return <Card title="Datos de tu tienda" picture="tienda">
     <Field label="Ciudad" value={values.city} onChangeText={set('city')} maxLength={60} placeholder="Ej. Mérida" />
     <Field label="WhatsApp (10 dígitos, opcional)" value={values.whatsapp} onChangeText={set('whatsapp')} keyboardType="phone-pad" maxLength={20} />
     <Field label="Frase de presentación (opcional)" value={values.headline} onChangeText={set('headline')} maxLength={160} placeholder="Ej. Guayaberas de lino hechas en Tekit" />
@@ -68,7 +68,7 @@ function RequestSettings({ initial, ready }: { initial: ShopRequestSettings; rea
     }, 'No pudimos guardar las solicitudes. Intenta de nuevo.')
   }
 
-  return <Card title="Qué pueden pedirte">
+  return <Card title="Qué pueden pedirte" picture="mensaje">
     <AppText muted>{ready ? 'Tú confirmas precio y fecha antes de que el cliente te envíe un anticipo.' : 'Guarda primero los datos de tu tienda.'}</AppText>
     {isMaker && <Toggle label="Recibir diseños a medida" value={values.acceptsCustom} disabled={!ready} onChange={(acceptsCustom) => setValues({ ...values, acceptsCustom })} />}
     <Toggle label="Apartar prendas de mi catálogo" value={values.acceptsReserve} disabled={!ready} onChange={(acceptsReserve) => setValues({ ...values, acceptsReserve })} />
@@ -111,7 +111,7 @@ function CatalogScreen() {
       <Button kind="secondary" icon="share" label="Compartir enlace" onPress={() => void Share.share({ message: `Mira el catálogo de ${name}: ${url}` })} />
     </> : <AppText>Mientras no publiques, tu negocio no aparece en Tiendas. Escribe tu ciudad, activa «Publicar mi catálogo» y marca las prendas que quieres mostrar.</AppText>}
     <ShopDataForm initial={profile ?? emptyShopProfile} published={published} onSaved={(value) => shop.update((current) => ({ ...current, profile: value }))} />
-    <Card title="Prendas del catálogo">
+    <Card title="Prendas del catálogo" picture="prenda">
       <AppText muted>{published} de {items.length} publicadas</AppText>
       {items.map((item) => <Toggle key={item.id} label={`${item.title ?? item.garment}, talla ${item.size}`} value={item.published} disabled={saving !== ''}
         detail={[item.code, price(item.unitPriceCents), item.photoUrl ? '' : 'Sin foto'].filter(Boolean).join(' · ')} onChange={() => void toggle(item)} />)}

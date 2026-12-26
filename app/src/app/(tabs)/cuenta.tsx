@@ -7,6 +7,7 @@ import { useSession } from '../../lib/session'
 import { client } from '../../lib/supabase'
 import { useAction } from '../../lib/useAction'
 import { openUrl, webUrl } from '../../lib/web'
+import { ThemePicker } from '../../ui/ThemePicker'
 import { Emblem } from '../../ui/Emblem'
 import { Card, Choices, LinkRow, Notice, Page } from '../../ui/form'
 import { AppText, Button, Skeleton } from '../../ui/kit'
@@ -51,9 +52,13 @@ export default function AccountScreen() {
       {memberships.length > 1 && <Card title="Tu negocio">
         <Choices label="Negocio abierto" value={current?.id ?? ''} onChange={choose} options={memberships.map(({ id, name }) => ({ value: id, label: name }))} />
       </Card>}
-      <Card>
-        <LinkRow icon="people" label="Mis datos y medidas" detail="Para pedir en cualquier tienda" onPress={() => router.push('/perfil')} />
-        <LinkRow icon="tag" label="Mis guayaberas" detail="Solicitudes y diseños guardados" onPress={() => router.navigate('/compras')} />
+    </>}
+    <Card title="Apariencia"><ThemePicker /></Card>
+    {userId && <>
+      <Card title={current ? 'Comprar como cliente' : undefined}>
+        {current && <LinkRow picture="tienda" label="Ver tiendas" detail="Catálogos publicados de Yucatán" onPress={() => router.navigate('/')} />}
+        <LinkRow picture="medidas" label="Mis datos y medidas" detail="Para pedir en cualquier tienda" onPress={() => router.push('/perfil')} />
+        <LinkRow picture="prenda" label="Mis guayaberas" detail="Solicitudes y diseños guardados" onPress={() => router.navigate('/compras')} />
       </Card>
     </>}
     <Card>

@@ -1,47 +1,37 @@
 import { router } from 'expo-router'
 import { useMemo, useRef, useState } from 'react'
-import { FlatList, RefreshControl, Share, StyleSheet, View } from 'react-native'
+import { FlatList, RefreshControl, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { loadCustomers } from '../../../../apis/customers'
 import { paymentMethods, registerWorkshopSale, type PaymentMethod } from '../../../../apis/sales'
 import type { FinishedGarment } from '../../../../front/src/domain/finishedGarments'
-import { parseCents } from '../../../../front/src/domain/orders'
+import { parseCents, type Customer } from '../../../../front/src/domain/orders'
 import { buildSalePayments, discountFrom, validateCart, type CartLine } from '../../../../front/src/domain/sales'
+import { saleTicketText, type SaleTicket } from '../../../../front/src/domain/tickets'
 import { matchesSearch } from '../../../../front/src/lib/format'
-import { useWorkshop, useWorkshopRemote } from '../../lib/business'
+import { useWorkshop } from '../../lib/business'
 import { success } from '../../lib/feedback'
 import { price } from '../../lib/shops'
 import { client } from '../../lib/supabase'
 import { useAction } from '../../lib/useAction'
-import { Loading, refreshWorkshop, useGarments, withWorkshop } from '../../lib/workshop'
+import { Loading, refreshWorkshop, useGarments, useSettings, withWorkshop } from '../../lib/workshop'
 import { newId } from '../../lib/webCrypto'
 import { GarmentRow } from '../../ui/business'
+import { CustomerPicker } from '../../ui/customers'
 import { Card, Choices, Facts, Field, LinkRow, Notice, Page, plain, SearchBox, Sheet, Stepper, Toggle } from '../../ui/form'
 import { AppText, Button, Message } from '../../ui/kit'
+import { Appear, DoneMark } from '../../ui/motion'
 import { Scanner } from '../../ui/Scanner'
+import { SendTicket } from '../../ui/SendTicket'
 import { space, useTheme } from '../../ui/theme'
 
-type Done = { folio: string; totalCents: number; discountCents: number; changeCents: number; lines: { name: string; quantity: number; cents: number }[] }
+type Done = { ticket: SaleTicket; changeCents: number; phone?: string }
 type Entry = { item: FinishedGarment; quantity: number }
-
-function CustomerPicker({ onPick, onClose }: { onPick: (id: string, name: string) => void; onClose: () => void }) {
-  const { data, failed, retry } = useWorkshopRemote('clientes', (workshop, signal) => loadCustomers(client, workshop, signal))
-  const [query, setQuery] = useState('')
-  const rows = data?.filter((customer) => matchesSearch(`${customer.name} ${customer.phone}`, query)).slice(0, 30) ?? []
-  return <Sheet open title="Elegir cliente" onClose={onClose}>
-    <SearchBox label="Buscar por nombre o teléfono" value={query} onChange={setQuery} />
-    <LinkRow label="Público general" onPress={() => onPick('', '')} />
-    {rows.map((customer) => <LinkRow key={customer.id} label={customer.name} detail={customer.phone || undefined} onPress={() => onPick(customer.id, customer.name)} />)}
-    {data ? !rows.length && <AppText muted>Ningún cliente coincide.</AppText> : failed
-      ? <Button kind="secondary" label="Reintentar" onPress={() => void retry()} /> : <AppText muted>Cargando clientes…</AppText>}
-  </Sheet>
-}
 
 function Checkout({ entries, onQuantity, onDone, onClose }: {
   entries: Entry[]; onQuantity: (id: string, quantity: number) => void; onDone: (sale: Done) => void; onClose: () => void
 }) {
   const { id: workshop } = useWorkshop()
-  const [customer, setCustomer] = useState({ id: '', name: '' })
+  const [customer, setCustomer] = useState<Customer>()
   const [picking, setPicking] = useState(false)
   const [mode, setMode] = useState<'mxn' | 'pct'>('mxn')
   const [discount, setDiscount] = useState('')
@@ -64,7 +54,7 @@ function Checkout({ entries, onQuantity, onDone, onClose }: {
     if (problem) return setError(problem)
     if (!valid) return setError('Revisa el descuento: debe ser positivo y no superar el subtotal.')
     if (typeof payments === 'string') return setError(payments)
-    const sale = { workshop, customerId: customer.id || null, lines, discountCents, payments }
+    const sale = { workshop, customerId: customer?.id ?? null, lines, discountCents, payments }
     // Reintentar la misma venta usa el mismo identificador: nunca se cobra dos veces.
     const fingerprint = JSON.stringify(sale)
     if (request.current?.fingerprint !== fingerprint) request.current = { id: newId(), fingerprint }
@@ -74,8 +64,11 @@ function Checkout({ entries, onQuantity, onDone, onClose }: {
         const folio = await registerWorkshopSale(client, { ...sale, requestId })
         success(`Venta ${folio} registrada.`)
         onDone({
-          folio, totalCents: total, discountCents: valid ? discountCents : 0, changeCents: change,
-          lines: entries.map(({ item, quantity }) => ({ name: `${item.title ?? item.garment}, talla ${item.size}`, quantity, cents: item.unitPriceCents * quantity })),
+          changeCents: change, phone: customer?.phone,
+          ticket: {
+            folio, createdAt: new Date().toISOString(), customerName: customer?.name, totalCents: total, discountCents, payments,
+            lines: entries.map(({ item, quantity }) => ({ garment: item.title ?? item.garment, size: item.size, quantity, lineTotalCents: item.unitPriceCents * quantity })),
+          },
         })
       } finally {
         // Tanto si se vendió como si otra caja movió la existencia, el inventario cambió.
@@ -86,13 +79,13 @@ function Checkout({ entries, onQuantity, onDone, onClose }: {
 
   const cash = (label: string, value: string, onChange: (text: string) => void, due: number) =>
     <Field label={label} value={value} onChangeText={onChange} keyboardType="decimal-pad" placeholder={(due / 100).toFixed(2)} hint="Vacío si es el importe exacto." />
-  if (picking) return <CustomerPicker onClose={() => setPicking(false)} onPick={(id, name) => { setCustomer({ id, name }); setPicking(false) }} />
+  if (picking) return <CustomerPicker onClose={() => setPicking(false)} onPick={(value) => { setCustomer(value); setPicking(false) }} />
   return <Sheet open title="Cobrar" onClose={onClose}>
     {entries.map(({ item, quantity }) => <View key={item.id} style={styles.line}>
       <View style={styles.fill}><AppText variant="strong">{item.title ?? item.garment}</AppText><AppText variant="small" muted>{item.code} · Talla {item.size} · {price(item.unitPriceCents)}</AppText></View>
       <Stepper label={item.code} value={quantity} max={item.stock} onChange={(value) => onQuantity(item.id, value)} />
     </View>)}
-    <LinkRow icon="people" label="Cliente" value={customer.name || 'Público general'} onPress={() => setPicking(true)} />
+    <LinkRow picture="clientes" label="Cliente" value={customer?.name ?? 'Público general'} onPress={() => setPicking(true)} />
     <Choices label="Descuento" options={[{ value: 'mxn', label: 'En pesos' }, { value: 'pct', label: 'En %' }]} value={mode} onChange={(value) => { setMode(value); setDiscount('') }} />
     <Field label={mode === 'mxn' ? 'Descuento (MXN)' : 'Descuento (%)'} value={discount} onChangeText={(text) => { setDiscount(text); setError('') }} keyboardType="decimal-pad" placeholder="0" />
     <Facts items={[['Subtotal', price(subtotal)], ['Descuento', valid && discountCents > 0 && `-${price(discountCents)}`], ['Total', price(total)]]} />
@@ -115,6 +108,7 @@ function Checkout({ entries, onQuantity, onDone, onClose }: {
 function SaleScreen() {
   const { colors } = useTheme()
   const { name } = useWorkshop()
+  const { data: settings } = useSettings()
   const { data, failed, refreshing, refresh, retry } = useGarments()
   const [cart, setCart] = useState<ReadonlyMap<string, number>>(new Map())
   const [query, setQuery] = useState('')
@@ -154,16 +148,18 @@ function SaleScreen() {
   }
 
   if (done) {
-    const ticket = [`${name}`, `Venta ${done.folio}`, '', ...done.lines.map((line) => `${line.quantity} x ${line.name}: ${price(line.cents)}`), '', ...done.discountCents > 0 ? [`Descuento: -${price(done.discountCents)}`] : [], `Total: ${price(done.totalCents)}`].join('\n')
+    const { ticket, changeCents } = done
     return <Page>
-      <Card title={`Venta ${done.folio}`}>
-        {done.lines.map((line) => <View key={line.name} style={styles.line}><AppText style={styles.fill}>{line.quantity} × {line.name}</AppText><AppText>{price(line.cents)}</AppText></View>)}
-        <Facts items={[['Descuento', done.discountCents > 0 && `-${price(done.discountCents)}`], ['Total', price(done.totalCents)], ['Cambio', done.changeCents > 0 && price(done.changeCents)]]} />
+      <DoneMark />
+      <AppText variant="display" accessibilityRole="header" style={styles.center}>Venta registrada</AppText>
+      {changeCents > 0 && <Notice tone="ok" text={`Entrega ${price(changeCents)} de cambio.`} />}
+      <Card title={ticket.folio}>
+        {ticket.lines.map((line, index) => <View key={index} style={styles.line}><AppText style={styles.fill}>{line.quantity} × {line.garment}, talla {line.size}</AppText><AppText>{price(line.lineTotalCents)}</AppText></View>)}
+        <Facts items={[['Cliente', ticket.customerName], ['Descuento', ticket.discountCents > 0 && `-${price(ticket.discountCents)}`], ['Total', price(ticket.totalCents)]]} />
       </Card>
+      <SendTicket phone={done.phone} text={saleTicketText(name, ticket, settings?.ticketFooter)} />
       <Button icon="cart" label="Nueva venta" onPress={() => setDone(undefined)} />
-      <Button kind="secondary" icon="share" label="Enviar comprobante" onPress={() => void Share.share({ message: ticket })} />
       <Button kind="secondary" label="Terminar" onPress={() => router.back()} />
-      <AppText variant="small" muted>El ticket para imprimir está en Ventas, en la página web.</AppText>
     </Page>
   }
   if (!data) return <Loading failed={failed} retry={retry} />
@@ -178,9 +174,9 @@ function SaleScreen() {
         <SearchBox label="Buscar código, prenda o talla" value={query} onChange={setQuery} onSubmit={() => { if (query.trim()) setNotice(findCode(query)) }} />
         {notice !== '' && <AppText variant="small" accessibilityLiveRegion="polite">{notice}</AppText>}
       </View>}
-      renderItem={({ item }) => {
+      renderItem={({ item, index }) => {
         const quantity = cart.get(item.id) ?? 0
-        return <GarmentRow item={item} onPress={() => setNotice(add(item))} action={quantity > 0 && <AppText variant="small" color={colors.action} style={styles.bold}>{quantity} en la venta</AppText>} />
+        return <Appear index={index}><GarmentRow item={item} onPress={() => setNotice(add(item))} action={quantity > 0 && <AppText variant="small" color={colors.action} style={styles.bold}>{quantity} en la venta</AppText>} /></Appear>
       }}
       ListEmptyComponent={<Message title={data.length ? 'Ninguna prenda coincide' : 'No hay prendas'} detail={data.length ? 'Revisa el código o la búsqueda.' : 'Agrega prendas en Inventario para poder venderlas.'} />} />
     {pieces > 0 && <SaleBar pieces={pieces} total={total} onPress={() => setCharging(true)} />}
@@ -202,6 +198,7 @@ export default withWorkshop(SaleScreen, ['canSell'])
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   bold: { fontWeight: '700' },
+  center: { textAlign: 'center' },
   header: { gap: space.m },
   list: { gap: space.m, padding: space.l, paddingBottom: space.xxl },
   line: { flexDirection: 'row', alignItems: 'center', gap: space.m },

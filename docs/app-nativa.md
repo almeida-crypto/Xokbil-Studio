@@ -19,14 +19,17 @@ Las rutas son archivos de [`app/src/app/`](../app/src/app/).
 | Compras | `(tabs)/compras.tsx`, `compra/[id].tsx` | Solicitudes y diseños guardados: aceptar precio, subir comprobante, etapa y opinión. |
 | Cuenta | `entrar`, `crear-cuenta`, `verificar`, `recuperar`, `perfil`, `eliminar-cuenta` | Correo o Google, código de 6 dígitos, datos y medidas. |
 
-**Para el negocio** (aparece la pestaña **Negocio** si la cuenta pertenece a uno)
+**Para el negocio.** Si la cuenta pertenece a un negocio, la barra de abajo cambia a **Inicio**, **Pedidos** (o **Producción** / **Inventario**, según el rol), **Vender**, **Clientes** y **Mi cuenta**. Las tiendas quedan en **Mi cuenta → Comprar como cliente**.
 
 | Pantalla | Archivo | Quién la ve |
 | --- | --- | --- |
-| Inicio | `(tabs)/negocio.tsx` | Todo el equipo: indicadores y pendientes, con las mismas reglas que la web. |
-| Nueva venta | `negocio/venta.tsx` | Administración y mostrador: búsqueda, escáner, descuento, uno o dos pagos y cambio. |
-| Ventas | `negocio/ventas.tsx` | Administración y mostrador. |
-| Pedidos | `negocio/pedidos.tsx`, `negocio/pedido/[folio].tsx` | Administración y mostrador: saldos y abonos. Producción abre la ficha sin importes. |
+| Inicio | `(tabs)/negocio.tsx` | Todo el equipo: dos acciones principales, un dibujo por sección, etapas del taller, indicadores y pendientes, con las mismas reglas que la web. |
+| Nueva venta | `negocio/venta.tsx` | Administración y mostrador: búsqueda, escáner, descuento, uno o dos pagos, cambio y envío del ticket. |
+| Ventas | `negocio/ventas.tsx` | Administración y mostrador: detalle y reenvío del ticket. |
+| Clientes | `negocio/clientes.tsx`, `negocio/cliente/[id].tsx` | Administración y mostrador: alta, saldo, pedidos, compras, WhatsApp y llamada. |
+| Pedido a medida | `negocio/nuevo-pedido.tsx` | Administración y mostrador del taller: cliente (obligatorio), prenda, corte, bordado y cuenta. |
+| Etiquetas | `negocio/etiquetas.tsx` | Todo el equipo: código de barras Code 128 en rollo de 50 × 30 mm o en hoja carta. |
+| Pedidos | `negocio/pedidos.tsx`, `negocio/pedido/[folio].tsx` | Administración y mostrador: saldos, abonos y envío del ticket. Producción abre la ficha sin importes. |
 | Producción | `negocio/produccion.tsx` | Administración y producción. |
 | Solicitudes | `negocio/solicitudes.tsx`, `negocio/solicitud/[id].tsx` | Administración y mostrador: cotizar, confirmar anticipo, entregar o rechazar. |
 | Inventario | `negocio/inventario.tsx`, `negocio/prenda.tsx` | Todo el equipo consulta; Administración corrige existencias y edita prendas con foto. |
@@ -34,13 +37,20 @@ Las rutas son archivos de [`app/src/app/`](../app/src/app/).
 
 Una tienda que solo revende no ve pedidos, producción ni materiales. Ocultar una pantalla es solo comodidad: el permiso lo decide Supabase.
 
-**Sigue en la web:** capturar pedidos nuevos, cotizaciones, compras, gastos, reportes, altas de materiales, bordados, equipo, preferencias y ticket impreso.
+**Sigue en la web:** cotizaciones, compras, gastos, reportes, altas de materiales, bordados distintos en una misma prenda, equipo, preferencias, cancelar ventas y ticket impreso.
+
+**Tema:** claro, oscuro o automático en **Mi cuenta → Apariencia**, y con el botón de sol o luna de Inicio. Se guarda en el celular.
 
 **Falta:** notificaciones y publicación en Google Play.
 
 ## Entrar con Google
 
 La app regresa a `xokbil://google`. Esa dirección debe estar en Supabase, en **Authentication → URL Configuration → Redirect URLs**; si falta, Google abre la web en vez de volver a la app.
+
+## Dibujos y movimiento
+
+- Los dibujos de referencia están en [`pictures.ts`](../app/src/ui/pictures.ts), en una cuadrícula de 48 × 48, y se usan con `Picture` o `PictureTile`. Cada sección o etapa usa siempre el mismo y va con su nombre escrito.
+- [`motion.tsx`](../app/src/ui/motion.tsx) reúne las animaciones: entrada de listas, números que cuentan, avance y palomita al terminar.
 
 ## Trabajar en ella
 

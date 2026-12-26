@@ -8,6 +8,7 @@ import { cleanOtpCode } from '../../../front/src/domain/account'
 import { formatDay } from '../../../front/src/lib/format'
 import { Icon } from './Icon'
 import { AppText, Chip, Touchable } from './kit'
+import { PictureTile, type PictureName } from './Picture'
 import { radius, space, useTheme } from './theme'
 
 /** Página que se desplaza, deja libre el teclado y puede tener acciones fijas abajo. */
@@ -21,10 +22,13 @@ export function Page({ children, footer, top }: { children: ReactNode; footer?: 
   </KeyboardAvoidingView>
 }
 
-export function Card({ title, children }: { title?: string; children: ReactNode }) {
+export function Card({ title, picture, children }: { title?: string; picture?: PictureName; children: ReactNode }) {
   const { colors } = useTheme()
   return <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-    {title && <AppText variant="title" accessibilityRole="header">{title}</AppText>}
+    {title && <View style={styles.cardTitle}>
+      {picture && <PictureTile name={picture} size={44} />}
+      <AppText variant="title" accessibilityRole="header" style={styles.fill}>{title}</AppText>
+    </View>}
     {children}
   </View>
 }
@@ -105,10 +109,10 @@ export function Facts({ items }: { items: readonly (readonly [string, string | u
 
 /** Pestañas dentro de una pantalla. */
 export function Segments<T extends string>({ options, value, onChange }: {
-  options: readonly { value: T; label: string }[]; value: T; onChange: (value: T) => void
+  options: readonly { value: T; label: string; picture?: PictureName }[]; value: T; onChange: (value: T) => void
 }) {
   return <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.segments} contentContainerStyle={styles.segmentsContent}>
-    {options.map((option) => <Chip key={option.value} label={option.label} selected={value === option.value} onPress={() => onChange(option.value)} />)}
+    {options.map((option) => <Chip key={option.value} label={option.label} picture={option.picture} selected={value === option.value} onPress={() => onChange(option.value)} />)}
   </ScrollView>
 }
 
@@ -183,12 +187,13 @@ export function Sheet({ open, title, onClose, children }: { open: boolean; title
 }
 
 /** Renglón que abre otra pantalla. */
-export function LinkRow({ label, detail, value, icon, tone, onPress }: {
-  label: string; detail?: string; value?: string; icon?: Parameters<typeof Icon>[0]['name']; tone?: string; onPress: () => void
+export function LinkRow({ label, detail, value, icon, picture, tone, onPress }: {
+  label: string; detail?: string; value?: string; icon?: Parameters<typeof Icon>[0]['name']; picture?: PictureName; tone?: string; onPress: () => void
 }) {
   const { colors } = useTheme()
   return <Touchable accessibilityRole="button" accessibilityLabel={[label, value, detail].filter(Boolean).join(', ')} onPress={onPress}
     style={styles.linkRow}>
+    {picture && <PictureTile name={picture} size={44} />}
     {icon && <View style={[styles.linkIcon, { backgroundColor: colors.rowSelected }]}><Icon name={icon} color={colors.action} /></View>}
     <View style={styles.fill}>
       <AppText variant="strong">{label}</AppText>
@@ -211,6 +216,7 @@ const styles = StyleSheet.create({
   page: { padding: space.l, gap: space.l },
   footer: { paddingHorizontal: space.l, paddingTop: space.m, gap: space.s, borderTopWidth: StyleSheet.hairlineWidth },
   card: { borderWidth: 1, borderRadius: radius.m, padding: space.l, gap: space.m },
+  cardTitle: { flexDirection: 'row', alignItems: 'center', gap: space.m },
   group: { gap: space.s },
   between: { flexDirection: 'row', justifyContent: 'space-between', gap: space.m },
   input: { minHeight: 52, borderWidth: 1, borderRadius: radius.m, paddingHorizontal: space.l, fontSize: 16 },

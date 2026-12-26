@@ -86,6 +86,7 @@ El 28 de noviembre también se recorrió el flujo completo en la web con las tre
 | 25 dic 2026 | Primera versión de la app nativa en `app/` (React Native y Expo): tiendas, catálogo de cada tienda, detalle de la prenda e inicio de sesión con correo. Comparte consultas y reglas con la web. |
 | 25 dic 2026 | App nativa 0.2: cuenta completa (código por correo y Google), recorrido del cliente (diseñar, apartar, mayoreo, comprobante y opinión) y lo diario del negocio (inicio, venta con escáner, pedidos, producción, solicitudes, inventario y catálogo). El cobro y los pendientes de Inicio pasaron a reglas compartidas con la web. |
 | 25 dic 2026 | Corrección preparada, **sin aplicar en la base real**: quien ya recibió un diseño a medida no podía eliminar su cuenta. Migración `20261225230000_client_account_deletion_delivered.sql`. |
+| 25 dic 2026 | App nativa 0.3: Inicio con dibujos por sección, tema claro y oscuro, clientes, pedido a medida con cliente obligatorio y etiquetas con código de barras. En la app **y en la web**, el ticket de una venta o de un abono se envía por WhatsApp. |
 
 ## Pendiente importante: guayabera realista en 3D
 

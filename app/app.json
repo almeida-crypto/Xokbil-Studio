@@ -2,7 +2,7 @@
   "expo": {
     "name": "Xokbil Studio",
     "slug": "xokbil-studio",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "scheme": "xokbil",
     "orientation": "portrait",
     "icon": "./assets/icono.png",
@@ -10,7 +10,7 @@
     "backgroundColor": "#F6F4EF",
     "android": {
       "package": "com.xokbilstudio.app",
-      "versionCode": 2,
+      "versionCode": 3,
       "allowBackup": false,
       "permissions": [],
       "blockedPermissions": [

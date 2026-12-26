@@ -8,6 +8,7 @@ import { Row } from '../../ui/business'
 import { Segments } from '../../ui/form'
 import { AppText, Message, Tag } from '../../ui/kit'
 import { RequestPicture } from '../../ui/ProductPicture'
+import { Appear } from '../../ui/motion'
 import { RequestTag } from '../../ui/RequestDetails'
 import { space } from '../../ui/theme'
 
@@ -28,7 +29,7 @@ function RequestsScreen() {
       const count = data.filter((request) => requestView(request) === value).length
       return { value, label: count ? `${label} (${count})` : label }
     })} /></View>}
-    renderItem={({ item }) => <Row label={`${requestTitle(item)}, ${item.contactName}, ${item.folio}`} picture={<RequestPicture request={item} />}
+    renderItem={({ item, index }) => <Appear index={index}><Row label={`${requestTitle(item)}, ${item.contactName}, ${item.folio}`} picture={<RequestPicture request={item} />}
       onPress={() => router.push({ pathname: '/negocio/solicitud/[id]', params: { id: item.id } })}>
       <AppText variant="strong" numberOfLines={2}>{requestTitle(item)}</AppText>
       <AppText variant="small" muted>{item.folio} · {requestKindLabels[item.kind]} · {item.quantity} pza.</AppText>
@@ -36,8 +37,8 @@ function RequestsScreen() {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.s }}>
         <RequestTag status={item.status} label={shopRequestLabel(item)} />{item.totalCents !== undefined && <Tag label={price(item.totalCents)} />}
       </View>
-    </Row>}
-    ListEmptyComponent={<Message title={views.find(({ value }) => value === view)?.empty ?? ''}
+    </Row></Appear>}
+    ListEmptyComponent={<Message picture="mensaje" title={views.find(({ value }) => value === view)?.empty ?? ''}
       detail={data.length ? undefined : 'Activa las solicitudes en Mi catálogo para empezar a recibirlas.'} />} />
 }
 export default withWorkshop(RequestsScreen, ['canSell'])

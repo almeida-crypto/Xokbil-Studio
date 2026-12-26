@@ -10,20 +10,23 @@ import {
 import { stockLevel } from '../../../../front/src/domain/sales'
 import { matchesSearch } from '../../../../front/src/lib/format'
 import { fabricTone, threadTone } from '../../../../front/src/ui/garmentShape'
-import { loadWorkshopSettings } from '../../../../apis/settings'
-import { useWorkshop, useWorkshopRemote } from '../../lib/business'
+import { useWorkshop } from '../../lib/business'
 import { success } from '../../lib/feedback'
 import { client } from '../../lib/supabase'
 import { useAction } from '../../lib/useAction'
-import { Loading, refreshWorkshop, useGarments, useMaterials, withWorkshop } from '../../lib/workshop'
+import { Loading, refreshWorkshop, useGarments, useMaterials, useSettings, withWorkshop } from '../../lib/workshop'
 import { GarmentRow, Row } from '../../ui/business'
-import { Choices, Field, Notice, plain, SearchBox, Segments, Sheet } from '../../ui/form'
+import { Actions, Choices, Field, Notice, plain, SearchBox, Segments, Sheet } from '../../ui/form'
 import { AppText, Button, Message, Tag } from '../../ui/kit'
+import { Appear } from '../../ui/motion'
 import { space } from '../../ui/theme'
 
 type Tab = 'prendas' | 'telas' | 'hilos' | 'bordados'
 const kinds: Record<Exclude<Tab, 'prendas'>, InventoryKind> = { telas: 'fabrics', hilos: 'threads', bordados: 'embroideries' }
-const tabs = [{ value: 'prendas', label: 'Prendas' }, { value: 'telas', label: 'Telas' }, { value: 'hilos', label: 'Hilos' }, { value: 'bordados', label: 'Bordados' }] as const
+const tabs = [
+  { value: 'prendas', label: 'Prendas', picture: 'prenda' }, { value: 'telas', label: 'Telas', picture: 'tela' },
+  { value: 'hilos', label: 'Hilos', picture: 'hilo' }, { value: 'bordados', label: 'Bordados', picture: 'bordado' },
+] as const
 const amount = (kind: InventoryKind, value: number) => kind === 'fabrics' ? `${value.toLocaleString('es-MX')} m` : `${value} ${value === 1 ? 'carrete' : 'carretes'}`
 
 /** Entrada o corrección de piezas terminadas. La salida por venta se registra en Nueva venta. */
@@ -53,6 +56,7 @@ function GarmentSheet({ item, onClose }: { item: FinishedGarment; onClose: () =>
 
   return <Sheet open title={item.title ?? item.garment} onClose={onClose}>
     <AppText>{item.code} · Talla {item.size} · {item.stock} en existencia</AppText>
+    <Button kind="secondary" icon="barcode" label="Imprimir etiqueta" onPress={() => { onClose(); router.push({ pathname: '/negocio/etiquetas', params: { prenda: item.id } }) }} />
     {isAdmin && <Button kind="secondary" icon="tag" label="Editar prenda, precio o foto" onPress={() => { onClose(); router.push({ pathname: '/negocio/prenda', params: { id: item.id } }) }} />}
     {options.length > 0 && <>
       <Choices label="Movimiento" options={options} value={kind} onChange={(value) => { setKind(value); setError('') }} />
@@ -107,13 +111,16 @@ function InventoryScreen() {
   const [open, setOpen] = useState('')
   const garments = useGarments()
   const materials = useMaterials()
-  const { data: settings } = useWorkshopRemote('ajustes', (workshop, signal) => loadWorkshopSettings(client, workshop, signal))
+  const { data: settings } = useSettings()
   const source = tab === 'prendas' ? garments : materials
 
   const header = <View style={styles.header}>
     <SearchBox label={tab === 'prendas' ? 'Buscar prenda, código o talla' : 'Buscar nombre o clave'} value={query} onChange={setQuery} />
     {isMaker && <View style={styles.bleed}><Segments options={tabs} value={tab} onChange={(value) => { setTab(value); setOpen(''); setQuery('') }} /></View>}
-    {tab === 'prendas' && isAdmin && <Button kind="secondary" icon="plus" label="Agregar prenda" onPress={() => router.push('/negocio/prenda')} />}
+    {tab === 'prendas' && <Actions>
+      {isAdmin && <View style={styles.half}><Button icon="plus" label="Agregar prenda" onPress={() => router.push('/negocio/prenda')} /></View>}
+      <View style={styles.half}><Button kind="secondary" icon="barcode" label="Etiquetas" onPress={() => router.push('/negocio/etiquetas')} /></View>
+    </Actions>}
     {tab !== 'prendas' && <AppText variant="small" muted>{isAdmin && tab !== 'bordados' ? 'Toca un material para corregir su existencia. ' : ''}Las altas se hacen en la página web.</AppText>}
   </View>
   if (!source.data) return <Loading failed={source.failed} retry={source.retry} />
@@ -124,7 +131,7 @@ function InventoryScreen() {
     const selected = garments.data?.find(({ id }) => id === open)
     return <>
       <FlatList data={garments.data?.filter((item) => matchesSearch(`${item.code} ${item.title ?? ''} ${item.garment} ${item.size} ${item.fabricName}`, query))}
-        keyExtractor={(item) => item.id} renderItem={({ item }) => <GarmentRow item={item} onPress={() => setOpen(item.id)} />}
+        keyExtractor={(item) => item.id} renderItem={({ item, index }) => <Appear index={index}><GarmentRow item={item} onPress={() => setOpen(item.id)} /></Appear>}
         contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled" ListHeaderComponent={header} ListEmptyComponent={empty} refreshControl={refresh} />
       {selected && <GarmentSheet key={selected.id} item={selected} onClose={() => setOpen('')} />}
     </>
@@ -136,17 +143,17 @@ function InventoryScreen() {
   return <>
     <FlatList data={items.filter((item) => matchesSearch(`${item.code} ${item.name}`, query))} keyExtractor={(item) => item.id}
       contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled" ListHeaderComponent={header} ListEmptyComponent={empty} refreshControl={refresh}
-      renderItem={({ item }) => {
+      renderItem={({ item, index }) => {
         const stock = inventoryStock(kind, item)
         const level = stock !== undefined && low !== undefined ? stockLevel(stock, low) : 'ok'
         const detail = stock !== undefined ? amount(kind, stock) : item.dstInfo ? `${item.dstInfo.stitches.toLocaleString('es-MX')} puntadas · ${item.dstInfo.blocks} ${item.dstInfo.blocks === 1 ? 'color' : 'colores'}` : 'Sin archivo DST'
-        return <Row label={`${item.name}, ${item.code}, ${detail}${level === 'low' ? ', existencia baja' : ''}`} onPress={isAdmin && kind !== 'embroideries' ? () => setOpen(item.id) : undefined}>
+        return <Appear index={index}><Row label={`${item.name}, ${item.code}, ${detail}${level === 'low' ? ', existencia baja' : ''}`} onPress={isAdmin && kind !== 'embroideries' ? () => setOpen(item.id) : undefined}>
           <View style={styles.material}>
             {kind !== 'embroideries' && <View style={[styles.swatch, { backgroundColor: (kind === 'fabrics' ? fabricTone : threadTone)(item.name, item.colorHex).fill }]} />}
             <View style={styles.fill}><AppText variant="strong">{item.name}</AppText><AppText variant="small" muted>{item.code}</AppText></View>
             <Tag label={detail} tone={level === 'out' ? 'out' : level === 'low' ? 'wait' : 'plain'} />
           </View>
-        </Row>
+        </Row></Appear>
       }} />
     {selected && kind !== 'embroideries' && <MaterialSheet key={selected.id} kind={kind} item={selected} onClose={() => setOpen('')} />}
   </>
@@ -155,6 +162,7 @@ export default withWorkshop(InventoryScreen)
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  half: { flexGrow: 1, minWidth: 140 },
   header: { gap: space.m },
   bleed: { marginHorizontal: -space.l },
   list: { gap: space.m, padding: space.l, paddingBottom: space.xxl },

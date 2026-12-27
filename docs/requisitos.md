@@ -1,6 +1,6 @@
 # Requisitos funcionales — Xokbil Studio
 
-Este documento describe los casos de uso implementados en **Xokbil Studio**. Todos los permisos por rol se aplican en la base de datos (PostgreSQL / Supabase) y la interfaz refleja exactamente lo que cada rol puede operar.
+Este documento describe los casos de uso implementados en **Xokbil Studio**, en la web y en la app de Android ([CU-27](#cu-27--usar-la-app-nativa-de-android) indica qué hay en cada una). Todos los permisos por rol se aplican en la base de datos (PostgreSQL / Supabase) y la interfaz refleja exactamente lo que cada rol puede operar.
 
 ## Roles del taller
 
@@ -315,5 +315,15 @@ Este documento describe los casos de uso implementados en **Xokbil Studio**. Tod
 
 ### CU-26 · Instalar la app
 - **Actor:** Cualquier persona.
-- **Flujo principal:** desde Chrome o Edge usa **Instalar app** en el pie de las tiendas o en **Mi cuenta**. En iPhone: **Compartir → Agregar a inicio**. En Android también habrá versión de Google Play ([guía](android.md)).
+- **Flujo principal:** desde Chrome o Edge usa **Instalar app** en el pie de las tiendas o en **Mi cuenta**. En iPhone: **Compartir → Agregar a inicio**. La app nativa de Android es otra: ver CU-27.
 - **Reglas:** sin conexión la app abre y avisa; los datos nuevos y los cambios requieren internet.
+
+### CU-27 · Usar la app nativa de Android
+- **Actor:** Cliente o cualquier persona del equipo de un negocio.
+- **Flujo principal:**
+  1. Abre la app y consulta las tiendas sin cuenta, o entra con la misma cuenta de la web (correo o Google).
+  2. Si la cuenta pertenece a un negocio, ve **Inicio**, **Pedidos**, **Vender**, **Clientes** y **Mi cuenta**, según su rol. Si no, ve **Tiendas**, **Compras** y **Mi cuenta**.
+  3. Trabaja con los mismos datos que la web: lo que registra en un lado aparece en el otro.
+- **Qué incluye:** CU-03 a CU-06, CU-08, CU-09 sin descarga de `.DST`, CU-11, CU-12 y CU-23 a CU-25. Las diferencias por pantalla están en [app-nativa.md](app-nativa.md).
+- **Solo en la web:** cotizaciones, compras, gastos, reportes, altas de materiales, equipo, preferencias, cancelar ventas y ticket impreso.
+- **Reglas:** los permisos son los mismos de la web, porque los decide Supabase. La app solo oculta lo que cada rol no puede usar.

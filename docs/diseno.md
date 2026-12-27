@@ -75,6 +75,7 @@ El tema sigue por defecto la preferencia del sistema operativo y puede alternars
 | `LoadingData` | [`LoadingData.tsx`](../front/src/ui/LoadingData.tsx) | Estado de carga y error con botón **Reintentar** para páginas con datos remotos. |
 | `Garment` + `garmentShape` | [`Garment.tsx`](../front/src/ui/Garment.tsx) | Ilustración SVG paramétrica de guayabera, guayamisa y filipina con tela, cuello, manga, bolsas, alforzas y bordado a escala real. |
 | `DstPreview` | [`DstPreview.tsx`](../front/src/ui/DstPreview.tsx) | Decodificación en memoria, caché, renderizado SVG y descarga segura de archivos Tajima `.DST`. |
+| `SendTicket` | [`SendTicket.tsx`](../front/src/ui/SendTicket.tsx) | **Enviar ticket por WhatsApp** después de una venta o un abono. Abre la conversación con el ticket escrito; si el cliente no tiene teléfono, lo pide y no lo guarda. |
 | `ThemeToggle` | [`ThemeToggle.tsx`](../front/src/ui/ThemeToggle.tsx) | Selector cíclico Sistema / Claro / Oscuro. |
 | `XokbilEmblem`, `XokbilLockup` y `visuals` | [`XokbilEmblem.tsx`](../front/src/ui/XokbilEmblem.tsx), [`visuals.tsx`](../front/src/ui/visuals.tsx) | Emblema vectorial en punto de cruz, `StitchedEmblem` (el mismo emblema bordándose puntada por puntada en un lienzo, con [`emblemCanvas.ts`](../front/src/ui/emblemCanvas.ts)), emblema con nombre para encabezados e impresos, greca decorativa e íconos SVG unificados (20 × 20 px). El favicon y los íconos de la app (`public/favicon.svg`, `public/icons/`) usan el mismo emblema. |
 | `useFloatingAlign` | [`useFloatingAlign.ts`](../front/src/ui/useFloatingAlign.ts) | Posicionamiento de paneles flotantes evitando desbordes fuera de la ventana. |
@@ -88,6 +89,8 @@ La carcasa [`WorkshopShell.tsx`](../front/src/app/WorkshopShell.tsx) adapta la n
 | **Escritorio** | `≥ 1024 px` | Barra lateral fija izquierda de `248 px` (`--sidebar-width`) + cabecera superior de `72 px`. | Botón CTA superior (**Nueva venta** para `admin`/`counter`, **Producción** para `production`) y grupos plegables cuyo estado se guarda por rol en `localStorage` (`xokbil-menu-grupos`). |
 | **Tableta** | `768 px – 1023 px` | Carril compacto izquierdo de `72 px` (`--tablet-rail`) + cabecera de `56 px`. | Íconos con etiqueta corta; los grupos con subsecciones abren un panel flotante a la derecha (se cierra con `Escape`, clic exterior o al elegir destino). |
 | **Móvil** | `< 768 px` | Barra inferior fija de `64 px` (`--mobile-nav-height`) con **5 destinos** + cabecera de `56 px`. | Destinos: **Inicio**, **Pedidos** (o **Fichas**), botón central destacado (**Vender** o **Producción**), **Productos** y **Más**. Al tocar **Más** se abre un `BottomSheet` con mosaico de accesos rápidos y secciones por grupo, más el cambio de tema y el botón de salida. Cuando existe el indicador flotante de vista previa de Netlify (`#nl-badge-frame`), la barra inferior y el botón flotante del POS se elevan automáticamente para evitar traslapes. |
+
+La app nativa usa estos mismos colores y su propia navegación, dibujos y animaciones: ver [app-nativa.md](app-nativa.md#dibujos-y-movimiento).
 
 ## 5. Accesibilidad e impresión
 

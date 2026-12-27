@@ -325,6 +325,7 @@ Los errores de negocio llegan en español y la página los muestra tal cual, por
 | `20261203060504_workshop_access_invites.sql` | Registro de talleres (máximo 3 por cuenta) e invitaciones del equipo. |
 | `20261224010000_business_types_public_catalog.sql` | Negocios que revenden, fotos de producto y catálogo público. |
 | `20261224020000_client_accounts_requests.sql` | Cuentas de cliente, solicitudes, apartados, comprobantes, mayoreo y calificaciones. |
+| `20261226005945_client_account_deletion_delivered.sql` | Corrección: quien ya recibió un diseño a medida puede eliminar su cuenta. |
 
 La referencia completa de funciones está en [contrato-api.md](contrato-api.md).
 
